@@ -490,16 +490,6 @@ app.post('/api/auth/register', async (req, res) => {
     client.release();
   }
 });
-    console.error('REGISTER ERROR:', err.message);
-
-    return res.status(500).json({
-      error: 'Internal Server Error',
-    });
-
-  } finally {
-    client.release();
-  }
-});
 
 app.get('/api/auth/verify-email', async (req, res) => {
   const client = await pool.connect();
