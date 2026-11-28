@@ -5,6 +5,7 @@ import { Pencil, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import SubNav from "@/components/SubNav";
 import ProgressStats from "@/components/profile/ProgressStats";
+import VocabularyProgress from "@/components/profile/VocabularyProgress";
 import Achievements from "@/components/profile/Achievements";
 import RecentActivity from "@/components/profile/RecentActivity";
 import ProfileSettings from "@/components/profile/ProfileSettings";
@@ -121,6 +122,7 @@ export default function Profile() {
         </section>
 
         <ProgressStats stats={stats} />
+        <VocabularyProgress />
         <Achievements stats={stats} />
         <RecentActivity sessions={stats.completed.slice(0, 5)} />
         <ProfileSettings user={user} onUpdate={handleUpdate} />
