@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Mic, History as HistoryIcon, Settings as SettingsIcon, User as UserIcon } from "lucide-react";
+import { Mic, BookOpen, History as HistoryIcon, Settings as SettingsIcon, User as UserIcon } from "lucide-react";
 import StreakCounter from "@/components/practice/StreakCounter";
 
 export default function TopNav() {
@@ -19,6 +19,12 @@ export default function TopNav() {
         <StreakCounter />
 
         <div className="flex items-center gap-2">
+          <Link
+            to="/vocabulary"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-stone-600 transition hover:border-primary/40"
+          >
+            <BookOpen className="h-4 w-4" /> Vocabulary
+          </Link>
           <Link
             to="/history"
             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-stone-600 transition hover:border-primary/40"

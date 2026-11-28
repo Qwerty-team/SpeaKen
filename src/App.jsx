@@ -11,6 +11,7 @@ import Home from "@/pages/Home";
 import History from "@/pages/History";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
+import Vocabulary from "@/pages/Vocabulary";
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -74,6 +75,17 @@ export default function App() {
                 </RequireAuth>
               }
             />
+            {["/vocabulary", "/vocabulary/:level", "/vocabulary/:level/:topicId"].map((path) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <RequireAuth>
+                    <Vocabulary />
+                  </RequireAuth>
+                }
+              />
+            ))}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AuthProvider>
