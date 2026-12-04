@@ -1,4 +1,3 @@
-
 const { GoogleGenAI } = require('@google/genai');
 
 const ai = new GoogleGenAI({
@@ -83,7 +82,7 @@ async function generateFeedback({
     mode === 'ielts'
       ? `
 SCORING MODE: IELTS SPEAKING (Bands 0.0 to 9.0 in 0.5 increments).
-Do NOT assign 0-25 scores. Score the 4 official IELTS criteria (0.0-9.0, step 0.5) and compute overall_band as their average rounded to the nearest 0.5:
+Do NOT assign 0-25 scores. Evaluate strictly using the 4 official IELTS Speaking criteria (0.0-9.0, step 0.5) and compute overall_band as their average rounded to the nearest 0.5:
 - fluency_and_coherence
 - lexical_resource
 - grammatical_range_and_accuracy
@@ -99,15 +98,18 @@ Do not invent numerical fluency scores or pronunciation errors; rely on Azure sp
     mode === 'ielts'
       ? `
 {
+  "scale": "ielts",
   "evaluation_mode": "ielts",
-  "feedback_summary": "2-4 sentence summary of speaking quality and main priority",
-  "strengths": ["Specific strength based on actual speech"],
-  "improvements": ["Specific recommendation with concrete example"],
+  "feedback_summary": "Detailed 3-4 sentence evaluation covering overall clarity, strengths, main weaknesses, and target band direction",
+  "strengths": ["Specific strength with concrete evidence from the transcript"],
+  "improvements": [
+    "Detailed actionable recommendation (2-3 sentences) explaining the issue in the student's speech and giving a concrete example of how to fix it"
+  ],
   "grammar": [
     {
       "original": "Exact phrase from speech with an error",
       "correction": "Corrected natural phrase",
-      "explanation": "Clear explanation of the grammar rule or fix"
+      "explanation": "Clear explanation of the grammar rule and why this fix improves accuracy"
     }
   ],
   "vocabulary": [
@@ -118,37 +120,40 @@ Do not invent numerical fluency scores or pronunciation errors; rely on Azure sp
       "example": "Short natural example sentence"
     }
   ],
-  "improved_example": "1-2 polished sentences expressing the student's core idea smoothly with natural transitions (e.g., Moreover, In contrast, As a result)",
+  "improved_example": "1-2 polished sentences expressing the student's core idea smoothly using natural cohesive transitions (e.g., Moreover, In contrast, As a result)",
   "coherence": {
-    "observations": ["Observation about idea flow and structure"],
-    "suggestions": ["Actionable suggestion for smoother transitions and structure"]
+    "observations": ["Detailed observation about structure, logic, and transitions"],
+    "suggestions": ["Practical tip on organizing or connecting ideas more smoothly"]
   },
-  "filler_words_notes": "Notes on actual filler words, repetitions, or pauses in speech/Azure metrics",
-  "transcription_notes": "Separate note on potential speech-to-text / ASR misrecognitions or ambiguous transcript artifacts, or 'No notable transcription artifacts detected.'",
+  "filler_words_notes": "Detailed notes on actual filler words, repetitions, self-corrections, or pauses visible in speech/Azure metrics",
+  "transcription_notes": "Separate note on suspected speech-to-text / ASR misrecognitions or garbled transcript words, or 'No notable transcription artifacts detected.'",
   "ielts": {
     "overall_band": 6.0,
-    "fluency_and_coherence": { "band": 6.0, "comment": "Detailed comment" },
-    "lexical_resource": { "band": 6.0, "comment": "Detailed comment" },
-    "grammatical_range_and_accuracy": { "band": 6.0, "comment": "Detailed comment" },
-    "pronunciation": { "band": 6.0, "comment": "Detailed comment (note transcript-only limits if no audio metrics)" },
+    "fluency_and_coherence": { "band": 6.0, "comment": "Detailed comment on flow, cohesion, and speech continuity" },
+    "lexical_resource": { "band": 6.0, "comment": "Detailed comment on vocabulary range, precision, and paraphrasing" },
+    "grammatical_range_and_accuracy": { "band": 6.0, "comment": "Detailed comment on sentence structures and grammatical control" },
+    "pronunciation": { "band": 6.0, "comment": "Detailed comment based on Azure data or explicit note on transcript-only limits" },
     "examiner_tips": ["Concrete tip to reach the next 0.5 band"]
   }
 }
 `
       : `
 {
+  "scale": "100-point",
   "evaluation_mode": "100-point",
-  "feedback_summary": "2-4 sentence summary of speaking quality and main priority",
+  "feedback_summary": "Detailed 3-4 sentence evaluation covering overall clarity, strengths, main weaknesses, and next priority",
   "content_score": 0,
   "grammar_score": 0,
   "vocabulary_score": 0,
-  "strengths": ["Specific strength based on actual speech"],
-  "improvements": ["Specific recommendation with concrete example"],
+  "strengths": ["Specific strength with concrete evidence from the transcript"],
+  "improvements": [
+    "Detailed actionable recommendation (2-3 sentences) explaining the issue in the student's speech and giving a concrete example of how to fix it"
+  ],
   "grammar": [
     {
       "original": "Exact phrase from speech with an error",
       "correction": "Corrected natural phrase",
-      "explanation": "Clear explanation of the grammar rule or fix"
+      "explanation": "Clear explanation of the grammar rule and why this fix improves accuracy"
     }
   ],
   "vocabulary": [
@@ -159,13 +164,13 @@ Do not invent numerical fluency scores or pronunciation errors; rely on Azure sp
       "example": "Short natural example sentence"
     }
   ],
-  "improved_example": "1-2 polished sentences expressing the student's core idea smoothly with natural transitions (e.g., Moreover, In contrast, As a result)",
+  "improved_example": "1-2 polished sentences expressing the student's core idea smoothly using natural cohesive transitions (e.g., Moreover, In contrast, As a result)",
   "coherence": {
-    "observations": ["Observation about idea flow and structure"],
-    "suggestions": ["Actionable suggestion for smoother transitions and structure"]
+    "observations": ["Detailed observation about structure, logic, and transitions"],
+    "suggestions": ["Practical tip on organizing or connecting ideas more smoothly"]
   },
-  "filler_words_notes": "Notes on actual filler words, repetitions, or pauses in speech/Azure metrics",
-  "transcription_notes": "Separate note on potential speech-to-text / ASR misrecognitions or ambiguous transcript artifacts, or 'No notable transcription artifacts detected.'"
+  "filler_words_notes": "Detailed notes on actual filler words, repetitions, self-corrections, or pauses visible in speech/Azure metrics",
+  "transcription_notes": "Separate note on suspected speech-to-text / ASR misrecognitions or garbled transcript words, or 'No notable transcription artifacts detected.'"
 }
 `;
 
@@ -188,21 +193,24 @@ ${JSON.stringify(azureAssessment || {})}
 ${modeBlock}
 
 CRITICAL RULES:
-1. Phrase-level grammar fixes ("grammar"):
+1. Detailed, practical recommendations ("improvements"):
+   - Write 3 to 4 thorough, specific recommendations rather than short generic hints.
+   - Each recommendation should explain what happened in the response, why it matters, and include a brief concrete example or rewrite.
+2. Phrase-level grammar fixes ("grammar"):
    - Include ONLY real grammatical or phrasing errors present in the student's speech.
    - Never invent errors and never mark correct or natural spoken sentences as wrong.
    - Each item must include "original", "correction", and a clear "explanation".
    - If there are no actual grammar errors, return [].
-2. Vocabulary upgrades ("vocabulary"):
-   - Suggest more accurate, idiomatic, or level-appropriate alternatives for words/phrases the student used.
+3. Vocabulary upgrades ("vocabulary"):
+   - Suggest more accurate, natural, or level-appropriate alternatives for words/phrases the student used.
    - Each item must include "original", "suggestion", "reason", and a short "example" sentence.
    - If no vocabulary upgrades are needed, return [].
-3. Improved response example ("improved_example"):
-   - Provide 1-2 natural, well-connected sentences showing how to express the student's main point cleanly using cohesive transitions (such as "Moreover", "In contrast", or "As a result") while staying faithful to their idea.
-4. Separate speech vs. speech-recognition (ASR / Azure) issues:
+4. Improved response example ("improved_example"):
+   - Provide 1-2 natural, well-connected sentences showing how to express the student's core idea smoothly with cohesive transitions (such as "Moreover", "In contrast", or "As a result") while staying faithful to their idea.
+5. Separate speech vs. speech-recognition (ASR / Azure) issues:
    - Keep "filler_words_notes" focused on actual spoken fillers, hesitations, repetitions, or Azure fluency/pause metrics.
    - Put suspected speech-to-text misrecognitions or garbled/unnatural transcript tokens into "transcription_notes" so they are clearly separated from actual speaking mistakes.
-5. All feedback must be written in English. Return valid JSON matching the exact schema below:
+6. All feedback must be written in English. Return valid JSON matching the exact schema below:
 ${jsonSchemaBlock}
 `;
 
@@ -230,7 +238,7 @@ ${jsonSchemaBlock}
               temperature: 0.25,
             },
           }),
-          18000,
+          20000,
           model
         );
 
@@ -290,6 +298,7 @@ ${jsonSchemaBlock}
     raw.coherence && typeof raw.coherence === 'object' ? raw.coherence : {};
 
   const basePayload = {
+    scale: mode,
     evaluation_mode: mode,
     feedback_summary:
       typeof raw.feedback_summary === 'string' && raw.feedback_summary.trim()
@@ -332,6 +341,11 @@ ${jsonSchemaBlock}
 
     return {
       ...basePayload,
+      overall_band: overallBand,
+      fluency_band: fcBand,
+      lexical_band: lrBand,
+      grammar_band: graBand,
+      pronunciation_band: pBand,
       content_score: null,
       grammar_score: null,
       vocabulary_score: null,
