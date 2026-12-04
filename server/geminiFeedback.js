@@ -2,13 +2,27 @@
 const { GoogleGenAI } = require('@google/genai');
 
 const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY
+  apiKey: process.env.GEMINI_API_KEY,
 });
 
-function clampScore(value, fallback = 12) {
+function clampScore(value, fallback = 12, min = 0, max = 25) {
   const num = Number(value);
   if (!Number.isFinite(num)) return fallback;
-  return Math.max(0, Math.min(25, Math.round(num)));
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+function clampIeltsBand(value, fallback = 6.0) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  const clamped = Math.max(0, Math.min(9, num));
+  return Math.round(clamped * 2) / 2;
+}
+
+function calcIeltsOverall(bands) {
+  const valid = bands.filter((b) => typeof b === 'number' && Number.isFinite(b));
+  if (valid.length === 0) return 6.0;
+  const avg = valid.reduce((sum, x) => sum + x, 0) / valid.length;
+  return Math.round(avg * 2) / 2;
 }
 
 function normalizeStringArray(value, fallback = []) {
@@ -21,6 +35,14 @@ function normalizeStringArray(value, fallback = []) {
 function normalizeObjectArray(value) {
   if (!Array.isArray(value)) return [];
   return value.filter((item) => item && typeof item === 'object');
+}
+
+function normalizeMode(mode) {
+  const raw = String(mode || '').toLowerCase().trim();
+  if (raw === 'ielts' || raw === 'ielts-speaking' || raw === 'band') {
+    return 'ielts';
+  }
+  return '100-point';
 }
 
 async function callWithTimeout(promise, timeoutMs, modelName) {
@@ -44,7 +66,8 @@ async function generateFeedback({
   question,
   level,
   transcript,
-  azureAssessment
+  azureAssessment,
+  evaluationMode = '100-point',
 }) {
   if (!process.env.GEMINI_API_KEY) {
     throw new Error('Gemini API key is missing');
@@ -54,10 +77,101 @@ async function generateFeedback({
     throw new Error('Transcript is empty');
   }
 
+  const mode = normalizeMode(evaluationMode);
+
+  const modeBlock =
+    mode === 'ielts'
+      ? `
+SCORING MODE: IELTS SPEAKING (Bands 0.0 to 9.0 in 0.5 increments).
+Do NOT assign 0-25 scores. Score the 4 official IELTS criteria (0.0-9.0, step 0.5) and compute overall_band as their average rounded to the nearest 0.5:
+- fluency_and_coherence
+- lexical_resource
+- grammatical_range_and_accuracy
+- pronunciation
+`
+      : `
+SCORING MODE: 100-POINT SCALE (Content 0-25, Grammar 0-25, Vocabulary 0-25).
+Do NOT return an "ielts" band object. Score content_score, grammar_score, and vocabulary_score as integers from 0 to 25.
+Do not invent numerical fluency scores or pronunciation errors; rely on Azure speech data if provided.
+`;
+
+  const jsonSchemaBlock =
+    mode === 'ielts'
+      ? `
+{
+  "evaluation_mode": "ielts",
+  "feedback_summary": "2-4 sentence summary of speaking quality and main priority",
+  "strengths": ["Specific strength based on actual speech"],
+  "improvements": ["Specific recommendation with concrete example"],
+  "grammar": [
+    {
+      "original": "Exact phrase from speech with an error",
+      "correction": "Corrected natural phrase",
+      "explanation": "Clear explanation of the grammar rule or fix"
+    }
+  ],
+  "vocabulary": [
+    {
+      "original": "Word or phrase used in speech",
+      "suggestion": "More accurate or natural alternative",
+      "reason": "Why it fits better for the context and level",
+      "example": "Short natural example sentence"
+    }
+  ],
+  "improved_example": "1-2 polished sentences expressing the student's core idea smoothly with natural transitions (e.g., Moreover, In contrast, As a result)",
+  "coherence": {
+    "observations": ["Observation about idea flow and structure"],
+    "suggestions": ["Actionable suggestion for smoother transitions and structure"]
+  },
+  "filler_words_notes": "Notes on actual filler words, repetitions, or pauses in speech/Azure metrics",
+  "transcription_notes": "Separate note on potential speech-to-text / ASR misrecognitions or ambiguous transcript artifacts, or 'No notable transcription artifacts detected.'",
+  "ielts": {
+    "overall_band": 6.0,
+    "fluency_and_coherence": { "band": 6.0, "comment": "Detailed comment" },
+    "lexical_resource": { "band": 6.0, "comment": "Detailed comment" },
+    "grammatical_range_and_accuracy": { "band": 6.0, "comment": "Detailed comment" },
+    "pronunciation": { "band": 6.0, "comment": "Detailed comment (note transcript-only limits if no audio metrics)" },
+    "examiner_tips": ["Concrete tip to reach the next 0.5 band"]
+  }
+}
+`
+      : `
+{
+  "evaluation_mode": "100-point",
+  "feedback_summary": "2-4 sentence summary of speaking quality and main priority",
+  "content_score": 0,
+  "grammar_score": 0,
+  "vocabulary_score": 0,
+  "strengths": ["Specific strength based on actual speech"],
+  "improvements": ["Specific recommendation with concrete example"],
+  "grammar": [
+    {
+      "original": "Exact phrase from speech with an error",
+      "correction": "Corrected natural phrase",
+      "explanation": "Clear explanation of the grammar rule or fix"
+    }
+  ],
+  "vocabulary": [
+    {
+      "original": "Word or phrase used in speech",
+      "suggestion": "More accurate or natural alternative",
+      "reason": "Why it fits better for the context and level",
+      "example": "Short natural example sentence"
+    }
+  ],
+  "improved_example": "1-2 polished sentences expressing the student's core idea smoothly with natural transitions (e.g., Moreover, In contrast, As a result)",
+  "coherence": {
+    "observations": ["Observation about idea flow and structure"],
+    "suggestions": ["Actionable suggestion for smoother transitions and structure"]
+  },
+  "filler_words_notes": "Notes on actual filler words, repetitions, or pauses in speech/Azure metrics",
+  "transcription_notes": "Separate note on potential speech-to-text / ASR misrecognitions or ambiguous transcript artifacts, or 'No notable transcription artifacts detected.'"
+}
+`;
+
   const prompt = `
 You are an experienced English speaking examiner and language coach.
-
-Evaluate the student's spoken response using ONLY the transcript provided.
+Evaluate the student's spoken response using ONLY the transcript and any provided Azure speech assessment data.
 
 PRACTICE QUESTION:
 ${question || 'General speaking practice'}
@@ -71,89 +185,25 @@ ${transcript}
 AZURE SPEECH ASSESSMENT:
 ${JSON.stringify(azureAssessment || {})}
 
-EVALUATION RULES:
+${modeBlock}
 
-1. CONTENT (0-25):
-Evaluate relevance, completeness, development of ideas,
-examples, and whether the student answers the question.
-
-2. VOCABULARY (0-25):
-Evaluate vocabulary range, precision, appropriateness,
-word choice, and repetition.
-
-3. GRAMMAR (0-25):
-Evaluate grammatical accuracy, sentence structure,
-and variety of grammatical constructions.
-
-4. FLUENCY:
-Do not assign a numerical fluency score.
-Azure provides the fluency assessment separately.
-
-5. PRONUNCIATION:
-Do not invent pronunciation mistakes.
-Azure provides pronunciation assessment separately.
-
-6. FEEDBACK:
-- Analyze only what the student actually said.
-- Never invent grammar or vocabulary errors.
-- If a sentence is correct, do not mark it as incorrect.
-- Explain corrections clearly.
-- Give practical recommendations.
-- Consider the target level when evaluating.
-- Do not penalize informal but natural spoken English.
-- All feedback must be written in English.
-
-SCORING:
-Each of the three criteria must be an integer from 0 to 25.
-Scores must reflect the actual transcript.
-Do not automatically give high scores.
-
-Return valid JSON with exactly this structure:
-
-{
-  "feedback_summary": "Short overall evaluation",
-  "content_score": 0,
-  "grammar_score": 0,
-  "vocabulary_score": 0,
-  "strengths": [
-    "Specific strength"
-  ],
-  "improvements": [
-    "Specific actionable recommendation"
-  ],
-  "grammar": [
-    {
-      "original": "Original phrase",
-      "correction": "Corrected phrase",
-      "explanation": "Why it should be corrected"
-    }
-  ],
-  "vocabulary": [
-    {
-      "original": "Original word or phrase",
-      "suggestion": "Better alternative",
-      "reason": "Why it is more appropriate"
-    }
-  ],
-  "coherence": {
-    "observations": [
-      "Observation about idea organization"
-    ],
-    "suggestions": [
-      "Suggestion for improving coherence"
-    ]
-  },
-  "exercises": [
-    {
-      "task": "Practice task",
-      "reason": "Why this task is useful"
-    }
-  ],
-  "filler_words_notes": "Comments about filler words, repetitions and pauses. Only mention evidence visible in the transcript. If pauses cannot be determined from the transcript, say so."
-}
-
-If there are no actual grammar or vocabulary mistakes,
-return an empty array for that category.
+CRITICAL RULES:
+1. Phrase-level grammar fixes ("grammar"):
+   - Include ONLY real grammatical or phrasing errors present in the student's speech.
+   - Never invent errors and never mark correct or natural spoken sentences as wrong.
+   - Each item must include "original", "correction", and a clear "explanation".
+   - If there are no actual grammar errors, return [].
+2. Vocabulary upgrades ("vocabulary"):
+   - Suggest more accurate, idiomatic, or level-appropriate alternatives for words/phrases the student used.
+   - Each item must include "original", "suggestion", "reason", and a short "example" sentence.
+   - If no vocabulary upgrades are needed, return [].
+3. Improved response example ("improved_example"):
+   - Provide 1-2 natural, well-connected sentences showing how to express the student's main point cleanly using cohesive transitions (such as "Moreover", "In contrast", or "As a result") while staying faithful to their idea.
+4. Separate speech vs. speech-recognition (ASR / Azure) issues:
+   - Keep "filler_words_notes" focused on actual spoken fillers, hesitations, repetitions, or Azure fluency/pause metrics.
+   - Put suspected speech-to-text misrecognitions or garbled/unnatural transcript tokens into "transcription_notes" so they are clearly separated from actual speaking mistakes.
+5. All feedback must be written in English. Return valid JSON matching the exact schema below:
+${jsonSchemaBlock}
 `;
 
   const modelsToTry = Array.from(
@@ -169,7 +219,7 @@ return an empty array for that category.
   for (const model of modelsToTry) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        console.log(`Calling Gemini model: ${model} (attempt ${attempt + 1}/2)`);
+        console.log(`Calling Gemini model: ${model} (attempt ${attempt + 1}/2), mode: ${mode}`);
 
         response = await callWithTimeout(
           ai.models.generateContent({
@@ -177,10 +227,10 @@ return an empty array for that category.
             contents: prompt,
             config: {
               responseMimeType: 'application/json',
-              temperature: 0.2,
+              temperature: 0.25,
             },
           }),
-          12000,
+          18000,
           model
         );
 
@@ -239,30 +289,94 @@ return an empty array for that category.
   const coherenceObj =
     raw.coherence && typeof raw.coherence === 'object' ? raw.coherence : {};
 
-  return {
+  const basePayload = {
+    evaluation_mode: mode,
     feedback_summary:
       typeof raw.feedback_summary === 'string' && raw.feedback_summary.trim()
         ? raw.feedback_summary.trim()
         : 'AI evaluation completed.',
-    content_score: clampScore(raw.content_score, 12),
-    grammar_score: clampScore(raw.grammar_score, 12),
-    vocabulary_score: clampScore(raw.vocabulary_score, 12),
     strengths: normalizeStringArray(raw.strengths),
     improvements: normalizeStringArray(raw.improvements),
     grammar: normalizeObjectArray(raw.grammar),
     vocabulary: normalizeObjectArray(raw.vocabulary),
+    improved_example:
+      typeof raw.improved_example === 'string' && raw.improved_example.trim()
+        ? raw.improved_example.trim()
+        : '',
     coherence: {
       observations: normalizeStringArray(coherenceObj.observations),
       suggestions: normalizeStringArray(coherenceObj.suggestions),
     },
-    exercises: normalizeObjectArray(raw.exercises),
     filler_words_notes:
       typeof raw.filler_words_notes === 'string' && raw.filler_words_notes.trim()
         ? raw.filler_words_notes.trim()
         : 'No specific filler word notes provided.',
+    transcription_notes:
+      typeof raw.transcription_notes === 'string' && raw.transcription_notes.trim()
+        ? raw.transcription_notes.trim()
+        : 'No notable transcription artifacts detected.',
+  };
+
+  if (mode === 'ielts') {
+    const ieltsRaw =
+      raw.ielts && typeof raw.ielts === 'object' ? raw.ielts : {};
+
+    const fcBand = clampIeltsBand(ieltsRaw.fluency_and_coherence?.band, 6.0);
+    const lrBand = clampIeltsBand(ieltsRaw.lexical_resource?.band, 6.0);
+    const graBand = clampIeltsBand(ieltsRaw.grammatical_range_and_accuracy?.band, 6.0);
+    const pBand = clampIeltsBand(ieltsRaw.pronunciation?.band, 6.0);
+    const overallBand =
+      typeof ieltsRaw.overall_band === 'number' && Number.isFinite(ieltsRaw.overall_band)
+        ? clampIeltsBand(ieltsRaw.overall_band, 6.0)
+        : calcIeltsOverall([fcBand, lrBand, graBand, pBand]);
+
+    return {
+      ...basePayload,
+      content_score: null,
+      grammar_score: null,
+      vocabulary_score: null,
+      ielts: {
+        overall_band: overallBand,
+        fluency_and_coherence: {
+          band: fcBand,
+          comment:
+            typeof ieltsRaw.fluency_and_coherence?.comment === 'string'
+              ? ieltsRaw.fluency_and_coherence.comment.trim()
+              : '',
+        },
+        lexical_resource: {
+          band: lrBand,
+          comment:
+            typeof ieltsRaw.lexical_resource?.comment === 'string'
+              ? ieltsRaw.lexical_resource.comment.trim()
+              : '',
+        },
+        grammatical_range_and_accuracy: {
+          band: graBand,
+          comment:
+            typeof ieltsRaw.grammatical_range_and_accuracy?.comment === 'string'
+              ? ieltsRaw.grammatical_range_and_accuracy.comment.trim()
+              : '',
+        },
+        pronunciation: {
+          band: pBand,
+          comment:
+            typeof ieltsRaw.pronunciation?.comment === 'string'
+              ? ieltsRaw.pronunciation.comment.trim()
+              : '',
+        },
+        examiner_tips: normalizeStringArray(ieltsRaw.examiner_tips),
+      },
+    };
+  }
+
+  return {
+    ...basePayload,
+    content_score: clampScore(raw.content_score, 12),
+    grammar_score: clampScore(raw.grammar_score, 12),
+    vocabulary_score: clampScore(raw.vocabulary_score, 12),
+    ielts: null,
   };
 }
 
 module.exports = { generateFeedback };
-module.exports = { generateFeedback };
-
