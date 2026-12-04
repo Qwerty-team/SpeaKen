@@ -1,92 +1,79 @@
-# Week 10 — Quality Assurance Report
+# SpeaKen — Production Beta Test Cases
 
 **Project:** SpeaKen  
 **Team:** QWERTY  
-**QA Coordinator:** Assel Kuanyshbaeva
+**QA Coordinator:** Assel  
+**Environment:** Production  
+**Application URL:** https://speakken.netlify.app/  
+**Testing Phase:** MVP3 — Beta Testing
 
-## 1. QA Activities
+## 1. Test Execution Rules
 
-During Week 10, the team prepared a QA test plan for the SpeaKen application.
+Each test case must be executed on the deployed production application.
 
-The test cases cover:
+**Status definitions:**
+- **PASS** — Actual result matches the expected result.
+- **FAIL** — Actual result does not match the expected result.
+- **BLOCKED** — Test cannot be completed because of an external dependency or blocking defect.
+- **NOT RUN** — Test has not yet been executed.
 
-- Student registration and authentication.
-- Practice topic selection.
-- Audio recording and submission.
-- AI grammar and vocabulary feedback.
-- Pronunciation assessment.
-- Instructor assignment functionality.
-- Authentication and protected routes.
+Do not mark a test as PASS without actual execution evidence.
 
-Full test cases: [`docs/qa/test-cases.md`](test-cases.md)
+## 2. Test Cases
 
-## 2. Test Execution Summary
+| ID | Feature | Test Scenario | Expected Result | Status |
+|---|---|---|---|---|
+| TC-01 | Registration | Register using valid information | Account is created successfully | NOT RUN |
+| TC-02 | Registration | Register using invalid email format | Validation error is displayed | NOT RUN |
+| TC-03 | Registration | Register using an existing email | Duplicate account is rejected | NOT RUN |
+| TC-04 | Login | Login using valid credentials | User is authenticated and redirected | NOT RUN |
+| TC-05 | Login | Login using an incorrect password | Login is rejected with an error message | NOT RUN |
+| TC-06 | Authentication | Open a protected page without authentication | Unauthorized access is prevented | NOT RUN |
+| TC-07 | Topics | Open the practice topic catalog | Available topics are displayed | NOT RUN |
+| TC-08 | Audio Recording | Record and submit a valid audio response | Recording is submitted successfully | NOT RUN |
+| TC-09 | Audio Recording | Submit empty or unsupported audio | Application handles the invalid submission safely | NOT RUN |
+| TC-10 | AI Feedback | Submit a recording and receive grammar and vocabulary feedback | AI feedback is displayed correctly | NOT RUN |
+| TC-11 | AI Error Handling | Simulate or encounter an AI service failure | A clear error is displayed; application does not crash | NOT RUN |
+| TC-12 | Pronunciation | Submit audio and view pronunciation results | Pronunciation assessment is displayed when available | NOT RUN |
+| TC-13 | Pronunciation | Handle missing pronunciation results | Application displays a safe message instead of invalid data | NOT RUN |
+| TC-14 | Progress | Open the progress page | Available user progress data is displayed | NOT RUN |
+| TC-15 | Data Persistence | Complete a practice session and revisit the session or progress page | Saved data remains available after navigation or refresh | NOT RUN |
+| TC-16 | Session | Refresh the page while authenticated | Authentication state behaves according to the implemented session flow | NOT RUN |
 
-A total of 16 test cases were prepared. Results so far:
+## 3. Test Execution Log
+
+For every executed test, record:
+
+- Date and time
+- Tester
+- Browser and device
+- Actual result
+- Status
+- Screenshot or other evidence
+- Related GitHub Issue, if applicable
+
+## 4. Known Defects
+
+| Issue | Description | Severity | Related Test | Status |
+|---|---|---|---|---|
+| #13 | AI feedback is not displayed after audio submission | Major | TC-10 | Open |
+
+TC-10 must be retested after the reported defect is investigated and fixed.
+
+## 5. Test Summary
 
 | Status | Count |
 |---|---:|
-| PASS | 8 |
+| PASS | 0 |
 | FAIL | 0 |
 | BLOCKED | 0 |
-| NOT RUN | 8 |
+| NOT RUN | 16 |
 | **Total** | **16** |
 
-## 3. Test Results by Team Member
-
-| Test Case | Requirement | Description | Tester | Status |
-|---|---|---|---|---|
-| TC-01 | US-01 | Register with valid university email | Assel | PASS |
-| TC-02 | US-01 | Register with invalid email | Assel | PASS |
-| TC-04 | US-02 | Login with valid credentials | Assel | PASS |
-| TC-16 | US-02 | Prevent unauthenticated access | Assel | PASS |
-| TC-06 | US-04 | Load available practice topics | Kaussar | PASS |
-| TC-08 | US-05 | Record and submit a valid audio response | Kaussar | PASS |
-| TC-10 | US-08 | Receive grammar and vocabulary feedback | Kaussar | PASS |
-| TC-12 | US-09 | Display pronunciation assessment | Kaussar | PASS |
-| TC-05 | US-02 | Login with incorrect password | Dilnaz | NOT RUN |
-| TC-09 | US-05 | Submit invalid or unsupported audio | Dilnaz | NOT RUN |
-| TC-11 | US-08 | Handle AI analysis failure | Dilnaz | NOT RUN |
-| TC-13 | US-09 | Handle missing pronunciation results | Dilnaz | NOT RUN |
-| TC-03 | US-01 | Register with an existing email | Alsu | NOT RUN |
-| TC-07 | US-04 | Handle an empty topic list | Alsu | NOT RUN |
-| TC-14 | US-12 | Instructor creates an assignment | Alsu | NOT RUN |
-| TC-15 | US-12 | Reject an incomplete assignment | Alsu | NOT RUN |
-
-### Progress
-
-- Executed: 8 of 16 (50%)
-- Passed: 8
-- Failed: 0
-- Pass rate of executed tests: 100%
-
-## 4. Defect Management
-
-Bugs discovered during testing are recorded as GitHub Issues.
-
-Each issue should include:
-
-- Clear description.
-- Steps to reproduce.
-- Expected and actual results.
-- Severity (Critical, Major or Minor).
-- Responsible application area (frontend, backend or auth).
-- Evidence (screenshot), where available.
-
-No defects were found in the test cases executed so far.
-
-## 5. Team Responsibilities
-
-| Team Member | Responsibility |
-|---|---|
-| Assel | Coordinate testing, maintain test cases, monitor issues |
-| Kaussar | Test frontend functionality and fix UI defects |
-| Dilnaz | Test backend, authentication, API and AI integration |
-| Alsu | Validate database structure, data storage and queries |
+**Execution progress:** 0 / 16
 
 ## 6. Conclusion
 
-Registration, login, protection of private pages, topic loading, audio recording and submission, AI grammar and vocabulary feedback, and pronunciation assessment were tested and passed.
+Production testing is pending. The test results will be updated only after the corresponding scenarios have been executed on the deployed application.
 
-The remaining 8 test cases (backend error handling, database checks and instructor assignments) will be executed by Dilnaz and Alsu, and this report will be updated with their results.
-
+The QA team must verify the main student flow, authentication, audio submission, AI feedback, pronunciation assessment, progress display, and data persistence before the Beta release is considered stable.
