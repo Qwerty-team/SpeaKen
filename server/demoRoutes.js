@@ -1,4 +1,3 @@
-
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -30,6 +29,21 @@ const MIME_EXT = {
   'audio/webm': '.webm', 'video/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3',
   'audio/wav': '.wav', 'audio/mp4': '.m4a', 'video/mp4': '.mp4',
 };
+
+function normalizeScale(rawScale) {
+  const s = String(rawScale || '').toLowerCase().trim();
+  if (s === 'ielts' || s === 'ielts-speaking' || s === 'band') {
+    return 'ielts';
+  }
+  return '100-point';
+}
+
+function roundToHalfBand(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  const clamped = Math.max(0, Math.min(9, num));
+  return Math.round(clamped * 2) / 2;
+}
 
 function serializeSession(row) {
   const out = { ...row, id: String(row.id), created_date: row.session_date };
@@ -74,6 +88,7 @@ function publicProfile(u) {
     role: u.role,
   };
 }
+
 function extractFile(body, contentTypeHeader) {
   const match = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentTypeHeader || '');
   if (!match) return null;
@@ -97,6 +112,7 @@ function extractFile(body, contentTypeHeader) {
   }
   return null;
 }
+
 function seeded(seedText, salt) {
   let h = 2166136261;
   for (const ch of `${seedText}:${salt}`) {
@@ -105,24 +121,25 @@ function seeded(seedText, salt) {
   }
   return ((h >>> 0) % 1000) / 1000;
 }
+
 function demoAnalysis({ audio_url = '', speaking_duration_seconds = 0, evaluation_scale = '100-point', topic = '', transcript = '' }) {
   const seconds = Number(speaking_duration_seconds) || 0;
-  const scale = evaluation_scale === 'ielts' ? 'ielts' : '100-point';
+  const scale = normalizeScale(evaluation_scale);
   const cleanTranscript = transcript ? transcript.trim() : '';
 
-  // ЕСЛИ АУДИО КОРОТКОЕ ИЛИ НЕТ ТЕКСТА (МОЛЧАНИЕ) — ВОЗВРАЩАЕМ 0 БАЛЛОВ
   if (seconds < 5 || cleanTranscript.toLowerCase().includes('[no speech]') || cleanTranscript === '') {
     const zero = { fluency_score: 0, vocabulary_score: 0, grammar_score: 0 };
     return {
       scale,
-      transcript: '[Demo] Речь не обнаружена или запись была пустой.',
+      transcript: '[Demo] No speech detected or the recording was empty.',
       ...(scale === 'ielts'
         ? { ...zero, overall_band: 0, pronunciation_score: 0, content_score: 0 }
         : { ...zero, overall_score: 0, content_score: 0 }),
-      feedback_summary: 'Речь не обнаружена. Пожалуйста, запишите ответ еще раз.',
+      feedback_summary: 'No speech was detected. Please record your response again.',
       strengths: [],
-      improvements: ['Убедитесь, что микрофон работает и вы говорите во время записи.'],
-      filler_words_notes: 'Речь не зафиксирована.',
+      improvements: ['Make sure your microphone is working and speak clearly during the recording.'],
+      filler_words_notes: 'No speech recorded.',
+      transcription_notes: 'No transcript available for speech-to-text inspection.',
     };
   }
 
@@ -142,7 +159,7 @@ function demoAnalysis({ audio_url = '', speaking_duration_seconds = 0, evaluatio
   };
   const common = {
     scale,
-    transcript: '[Demo] Speech-to-text is simulation mode.',
+    transcript: '[Demo] Speech-to-text is in simulation mode.',
     feedback_summary:
       seconds >= 60
         ? `Good, well-developed answer on "${topic}". Your ideas were organised and you kept talking for ${Math.round(seconds)} seconds.`
@@ -153,10 +170,11 @@ function demoAnalysis({ audio_url = '', speaking_duration_seconds = 0, evaluatio
     ],
     improvements: [tips[weakest], 'Finish with a short conclusion that sums up your opinion.'],
     filler_words_notes: 'Filler-word detection will be available once speech-to-text is connected.',
+    transcription_notes: 'Simulated transcript in demo mode.',
   };
 
   if (scale === 'ielts') {
-    const band = (x) => Math.round(x * 9 * 2) / 2;
+    const band = (x) => roundToHalfBand(x * 9);
     const bands = {
       fluency_score: band(c.fluency),
       vocabulary_score: band(c.vocabulary),
@@ -164,7 +182,7 @@ function demoAnalysis({ audio_url = '', speaking_duration_seconds = 0, evaluatio
       pronunciation_score: band(c.pron),
     };
     const avg = (bands.fluency_score + bands.vocabulary_score + bands.grammar_score + bands.pronunciation_score) / 4;
-    return { ...common, ...bands, overall_band: Math.round(avg * 2) / 2 };
+    return { ...common, ...bands, overall_band: roundToHalfBand(avg) };
   }
 
   const pts = (x) => Math.round(x * 25);
@@ -180,60 +198,56 @@ function demoAnalysis({ audio_url = '', speaking_duration_seconds = 0, evaluatio
     overall_score: parts.content_score + parts.fluency_score + parts.vocabulary_score + parts.grammar_score,
   };
 }
+
 module.exports = function demoRoutes({ pool, requireAuth }) {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });    
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
   const router = express.Router();
   const uid = (req) => req.user.id;
   const wrap = (fn) => async (req, res) => {
-      try {
-        await fn(req, res);
-      } catch (err) {
-        console.error(`❌ ${req.method} ${req.path}:`, err.message);
-    
-        if (err.code === '23505') {
-          return res.status(409).json({
-            error: 'This value is already taken'
-          });
-        }
-    
-        res.status(500).json({
-          error: 'Internal Server Error'
+    try {
+      await fn(req, res);
+    } catch (err) {
+      console.error(`❌ ${req.method} ${req.path}:`, err.message);
+
+      if (err.code === '23505') {
+        return res.status(409).json({
+          error: 'This value is already taken'
         });
       }
-    };
+
+      res.status(500).json({
+        error: 'Internal Server Error'
+      });
+    }
+  };
 
   router.get('/api/health', wrap(async (req, res) => {
     await pool.query('SELECT 1');
     res.json({ status: 'ok', database: 'connected' });
   }));
+
   router.get('/api/debug/schema', requireAuth, wrap(async (req, res) => {
-  const tables = [
-    'users',
-    'topics',
-    'practice_sessions',
-    'audio_recordings'
-  ];
+    const result = await pool.query(`
+      SELECT
+          table_name,
+          column_name,
+          data_type,
+          is_nullable
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name IN (
+            'users',
+            'topics',
+            'practice_sessions',
+            'audio_recordings'
+        )
+      ORDER BY table_name, ordinal_position
+    `);
 
-  const result = await pool.query(`
-    SELECT
-        table_name,
-        column_name,
-        data_type,
-        is_nullable
-    FROM information_schema.columns
-    WHERE table_schema = 'public'
-      AND table_name IN (
-          'users',
-          'topics',
-          'practice_sessions',
-          'audio_recordings'
-      )
-    ORDER BY table_name, ordinal_position
-`);
+    res.json(result.rows);
+  }));
 
-  res.json(result.rows);
-}));
   router.patch('/api/auth/me', requireAuth, wrap(async (req, res) => {
     const fields = PROFILE_FIELDS.filter((k) => req.body && req.body[k] !== undefined);
     let row;
@@ -249,6 +263,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     }
     res.json(publicProfile(row));
   }));
+
   router.get('/api/sessions', requireAuth, wrap(async (req, res) => {
     const params = [uid(req)];
     let where = 'user_id = $1';
@@ -265,33 +280,31 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
   }));
 
   router.post('/api/sessions', requireAuth, wrap(async (req, res) => {
-  const body = { ...(req.body || {}) };
+    const body = { ...(req.body || {}) };
 
-  // Default values for required database columns.
-  body.status = body.status || 'research';
-  body.evaluation_scale = body.evaluation_scale || '100-point';
-  body.strengths = Array.isArray(body.strengths) ? body.strengths : [];
-  body.improvements = Array.isArray(body.improvements) ? body.improvements : [];
+    body.status = body.status || 'research';
+    body.evaluation_scale = normalizeScale(body.evaluation_scale);
+    body.strengths = Array.isArray(body.strengths) ? body.strengths : [];
+    body.improvements = Array.isArray(body.improvements) ? body.improvements : [];
 
-  if (!STATUSES.includes(body.status)) {
-    return res.status(400).json({ error: 'Invalid status' });
-  }
+    if (!STATUSES.includes(body.status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
 
-  const { fields, values } = pickSessionFields(body);
+    const { fields, values } = pickSessionFields(body);
 
-  const cols = ['user_id', ...fields];
-  const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
+    const cols = ['user_id', ...fields];
+    const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
 
-  const { rows } = await pool.query(
-    `INSERT INTO practice_sessions (${cols.join(', ')})
-     VALUES (${placeholders})
-     RETURNING *`,
-    [uid(req), ...values]
-  );
+    const { rows } = await pool.query(
+      `INSERT INTO practice_sessions (${cols.join(', ')})
+       VALUES (${placeholders})
+       RETURNING *`,
+      [uid(req), ...values]
+    );
 
-  res.status(201).json(serializeSession(rows[0]));
-}));
-
+    res.status(201).json(serializeSession(rows[0]));
+  }));
 
   router.get('/api/sessions/:id', requireAuth, wrap(async (req, res) => {
     const id = Number(req.params.id);
@@ -320,6 +333,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     if (!rows[0]) return res.status(404).json({ error: 'Session not found' });
     res.json(serializeSession(rows[0]));
   }));
+
   router.post('/api/functions/generateTopic', requireAuth, wrap(async (req, res) => {
     const category = req.body?.category && req.body.category !== 'Random' ? String(req.body.category) : null;
     const difficulty = DIFFICULTIES.includes(req.body?.difficulty) ? req.body.difficulty : null;
@@ -356,221 +370,317 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
   }));
 
   router.post('/api/functions/analyzePresentation', requireAuth, wrap(async (req, res) => {
-  const {
-  audio_url,
-  session_id,
-  speaking_duration_seconds,
-  evaluation_scale,
-  topic,
-  difficulty
-  } = req.body;
+    const {
+      audio_url,
+      session_id,
+      speaking_duration_seconds,
+      evaluation_scale,
+      topic,
+      difficulty
+    } = req.body;
 
-  if (!audio_url) {
-    return res.status(400).json({
-      error: 'Audio URL is required'
-    });
-  }
+    if (!audio_url) {
+      return res.status(400).json({
+        error: 'Audio URL is required'
+      });
+    }
+
     let sessionId = null;
-  
+    let sessionScale = null;
+
     if (session_id !== undefined && session_id !== null) {
       sessionId = Number(session_id);
-    
+
       if (!Number.isSafeInteger(sessionId) || sessionId <= 0) {
         return res.status(400).json({
           error: 'Invalid session ID'
         });
       }
-    
+
       const { rows } = await pool.query(
-        'SELECT id FROM practice_sessions WHERE id = $1 AND user_id = $2',
+        'SELECT id, evaluation_scale FROM practice_sessions WHERE id = $1 AND user_id = $2',
         [sessionId, uid(req)]
       );
-    
+
       if (rows.length === 0) {
         return res.status(404).json({
           error: 'Practice session not found'
+        });
+      }
+
+      sessionScale = rows[0].evaluation_scale;
+    }
+
+    const scale = normalizeScale(evaluation_scale || sessionScale);
+
+    const fileName = path.basename(audio_url);
+    const filePath = path.join(UPLOAD_DIR, fileName);
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({
+        error: 'Audio file not found'
       });
     }
-  }
 
-  // First version supports only the 100-point scale.
-  if (evaluation_scale && evaluation_scale !== '100-point') {
-    return res.status(400).json({
-      error: 'Only the 100-point evaluation scale is supported'
-    });
-  }
+    const audioBuffer = fs.readFileSync(filePath);
 
-  const fileName = path.basename(audio_url);
-  const filePath = path.join(UPLOAD_DIR, fileName);
+    // STEP 1: Speech recognition and pronunciation assessment.
+    let azureResult;
 
-  if (!fs.existsSync(filePath)) {
-    return res.status(404).json({
-      error: 'Audio file not found'
-    });
-  }
+    try {
+      azureResult = await analyzePronunciation(audioBuffer);
+    } catch (err) {
+      console.error('Azure analysis error:', err);
 
-  const audioBuffer = fs.readFileSync(filePath);
+      return res.status(502).json({
+        error: 'Azure Speech analysis failed',
+        details: err.message
+      });
+    }
 
-  // STEP 1: Speech recognition and pronunciation assessment.
-  let azureResult;
+    const transcript = azureResult.transcript;
 
-  try {
-    azureResult = await analyzePronunciation(audioBuffer);
-  } catch (err) {
-    console.error('Azure analysis error:', err);
+    if (!transcript || !transcript.trim()) {
+      return res.status(422).json({
+        error: 'No speech detected in the recording'
+      });
+    }
 
-    return res.status(502).json({
-      error: 'Azure Speech analysis failed',
-      details: err.message
-    });
-  }
+    // STEP 2: Check Azure fluency assessment.
+    const azureFluency = azureResult.averages?.fluencyScore;
 
-  const transcript = azureResult.transcript;
+    if (!Number.isFinite(azureFluency)) {
+      console.error('Azure did not return a valid fluency score');
 
-  if (!transcript || !transcript.trim()) {
-    return res.status(422).json({
-      error: 'No speech detected in the recording'
-    });
-  }
+      return res.status(502).json({
+        error: 'Azure could not assess speech fluency'
+      });
+    }
 
-  // STEP 2: Check Azure fluency assessment.
-  const azureFluency = azureResult.averages?.fluencyScore;
+    const clampedFluency100 = Math.max(0, Math.min(100, Number(azureFluency)));
+    const clampedPron100 = Number.isFinite(Number(azureResult.averages?.pronunciationScore))
+      ? Math.max(0, Math.min(100, Number(azureResult.averages.pronunciationScore)))
+      : clampedFluency100;
 
-  if (!Number.isFinite(azureFluency)) {
-    console.error('Azure did not return a valid fluency score');
+    // STEP 3: Analyze transcript using Gemini.
+    let aiResult;
 
-    return res.status(502).json({
-      error: 'Azure could not assess speech fluency'
-    });
-  }
+    try {
+      aiResult = await generateFeedback({
+        question: topic || 'General speaking practice',
+        level: difficulty || 'intermediate',
+        transcript,
+        azureAssessment: azureResult.averages,
+        evaluationMode: scale
+      });
+    } catch (err) {
+      console.error('Gemini analysis error, using fallback summary:', err.message);
 
-  // Convert Azure's 0-100 score into SpeaKen's 0-25 scale.
-  const fluencyScore = Math.round(
-    Math.max(0, Math.min(100, azureFluency)) / 4
-  );
+      const pronScore25 = Math.round(clampedPron100 / 4);
 
-  // STEP 3: Analyze transcript using Gemini.
-  let aiResult;
+      aiResult = {
+        feedback_summary:
+          'Speech recognition and fluency assessment completed via Azure. Detailed AI coaching feedback is temporarily unavailable due to high model demand.',
+        content_score: 12,
+        grammar_score: 12,
+        vocabulary_score: pronScore25,
+        strengths: ['Speech transcript and Azure fluency score were successfully captured.'],
+        improvements: ['Try regenerating AI feedback in a moment for detailed grammar and vocabulary notes.'],
+        grammar: [],
+        vocabulary: [],
+        improved_example: '',
+        coherence: { observations: [], suggestions: [] },
+        exercises: [],
+        filler_words_notes: 'Detailed transcript coaching was skipped due to temporary AI service load.',
+        transcription_notes: 'No notable transcription artifacts detected.',
+        ielts: null,
+      };
+    }
 
-  try {
-    aiResult = await generateFeedback({
-      question: topic || 'General speaking practice',
-      level: difficulty || 'intermediate',
-      transcript,
-      azureAssessment: azureResult.averages
-    });
-  } catch (err) {
-    console.error('Gemini analysis error, using fallback summary:', err.message);
+    const durationSec = Number.isFinite(Number(speaking_duration_seconds))
+      ? Number(speaking_duration_seconds)
+      : null;
 
-    const pronScore25 = Number.isFinite(Number(azureResult.averages?.pronunciationScore))
-      ? Math.round(Math.max(0, Math.min(100, Number(azureResult.averages.pronunciationScore))) / 4)
-      : 12;
+    let responseData;
 
-    aiResult = {
-      feedback_summary:
-        'Speech recognition and fluency assessment completed via Azure. Detailed AI coaching feedback is temporarily unavailable due to high model demand.',
-      content_score: 12,
-      grammar_score: 12,
-      vocabulary_score: pronScore25,
-      strengths: ['Speech transcript and Azure fluency score were successfully captured.'],
-      improvements: ['Try regenerating AI feedback in a moment for detailed grammar and vocabulary notes.'],
-      grammar: [],
-      vocabulary: [],
-      coherence: { observations: [], suggestions: [] },
-      exercises: [],
-      filler_words_notes: 'Detailed transcript coaching was skipped due to temporary AI service load.'
-    };
-  }
+    if (scale === 'ielts') {
+      const ieltsData = aiResult.ielts || {};
+      const fluencyBand = roundToHalfBand(
+        ieltsData.fluency_and_coherence?.band ?? (clampedFluency100 / 100) * 9
+      );
+      const lexicalBand = roundToHalfBand(
+        ieltsData.lexical_resource?.band ?? ((aiResult.vocabulary_score ?? 12) / 25) * 9
+      );
+      const grammarBand = roundToHalfBand(
+        ieltsData.grammatical_range_and_accuracy?.band ?? ((aiResult.grammar_score ?? 12) / 25) * 9
+      );
+      const pronBand = roundToHalfBand(
+        ieltsData.pronunciation?.band ?? (clampedPron100 / 100) * 9
+      );
+      const overallBand = roundToHalfBand(
+        ieltsData.overall_band ?? ((fluencyBand + lexicalBand + grammarBand + pronBand) / 4)
+      );
 
-  // STEP 4: Calculate the final scores.
-  const contentScore = Math.round(aiResult.content_score);
-  const grammarScore = Math.round(aiResult.grammar_score);
-  const vocabularyScore = Math.round(aiResult.vocabulary_score);
+      const normalizedIelts = {
+        overall_band: overallBand,
+        fluency_and_coherence: {
+          band: fluencyBand,
+          comment: ieltsData.fluency_and_coherence?.comment || '',
+        },
+        lexical_resource: {
+          band: lexicalBand,
+          comment: ieltsData.lexical_resource?.comment || '',
+        },
+        grammatical_range_and_accuracy: {
+          band: grammarBand,
+          comment: ieltsData.grammatical_range_and_accuracy?.comment || '',
+        },
+        pronunciation: {
+          band: pronBand,
+          comment: ieltsData.pronunciation?.comment || '',
+        },
+        examiner_tips: Array.isArray(ieltsData.examiner_tips) ? ieltsData.examiner_tips : [],
+      };
 
-  const overallScore =
-    contentScore +
-    fluencyScore +
-    vocabularyScore +
-    grammarScore;
+      responseData = {
+        scale: 'ielts',
+        transcript,
+        overall_band: overallBand,
+        overall_score: null,
+        content_score: null,
+        fluency_score: fluencyBand,
+        vocabulary_score: lexicalBand,
+        grammar_score: grammarBand,
+        pronunciation_score: pronBand,
+        ielts: normalizedIelts,
+        feedback_summary: aiResult.feedback_summary || '',
+        strengths: aiResult.strengths || [],
+        improvements: aiResult.improvements || [],
+        grammar: aiResult.grammar || [],
+        vocabulary: aiResult.vocabulary || [],
+        improved_example: aiResult.improved_example || '',
+        coherence: aiResult.coherence || { observations: [], suggestions: [] },
+        exercises: aiResult.exercises || [],
+        filler_words_notes: aiResult.filler_words_notes || '',
+        transcription_notes: aiResult.transcription_notes || '',
+        speaking_duration_seconds: durationSec,
+      };
 
-  // STEP 5: Prepare the result for the frontend.
-  const responseData = {
-    scale: '100-point',
+      if (sessionId !== null) {
+        await pool.query(
+          `UPDATE practice_sessions
+           SET
+             recording_url = $1,
+             transcript = $2,
+             overall_score = NULL,
+             overall_band = $3,
+             content_score = NULL,
+             fluency_score = $4,
+             vocabulary_score = $5,
+             grammar_score = $6,
+             pronunciation_score = $7,
+             feedback_summary = $8,
+             strengths = $9,
+             improvements = $10,
+             filler_words_notes = $11,
+             speaking_duration_seconds = $12,
+             evaluation_scale = 'ielts',
+             status = 'completed',
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = $13 AND user_id = $14`,
+          [
+            audio_url,
+            transcript,
+            overallBand,
+            fluencyBand,
+            lexicalBand,
+            grammarBand,
+            pronBand,
+            responseData.feedback_summary,
+            JSON.stringify(responseData.strengths || []),
+            JSON.stringify(responseData.improvements || []),
+            responseData.filler_words_notes,
+            durationSec,
+            sessionId,
+            uid(req)
+          ]
+        );
+      }
+    } else {
+      const fluencyScore = Math.round(clampedFluency100 / 4);
+      const contentScore = Math.round(aiResult.content_score ?? 12);
+      const grammarScore = Math.round(aiResult.grammar_score ?? 12);
+      const vocabularyScore = Math.round(aiResult.vocabulary_score ?? 12);
+      const overallScore = contentScore + fluencyScore + vocabularyScore + grammarScore;
 
-    transcript,
+      responseData = {
+        scale: '100-point',
+        transcript,
+        overall_score: overallScore,
+        overall_band: null,
+        content_score: contentScore,
+        fluency_score: fluencyScore,
+        vocabulary_score: vocabularyScore,
+        grammar_score: grammarScore,
+        pronunciation_score: null,
+        ielts: null,
+        feedback_summary: aiResult.feedback_summary || '',
+        strengths: aiResult.strengths || [],
+        improvements: aiResult.improvements || [],
+        grammar: aiResult.grammar || [],
+        vocabulary: aiResult.vocabulary || [],
+        improved_example: aiResult.improved_example || '',
+        coherence: aiResult.coherence || { observations: [], suggestions: [] },
+        exercises: aiResult.exercises || [],
+        filler_words_notes: aiResult.filler_words_notes || '',
+        transcription_notes: aiResult.transcription_notes || '',
+        speaking_duration_seconds: durationSec,
+      };
 
-    overall_score: overallScore,
-    content_score: contentScore,
-    fluency_score: fluencyScore,
-    vocabulary_score: vocabularyScore,
-    grammar_score: grammarScore,
+      if (sessionId !== null) {
+        await pool.query(
+          `UPDATE practice_sessions
+           SET
+             recording_url = $1,
+             transcript = $2,
+             overall_score = $3,
+             overall_band = NULL,
+             content_score = $4,
+             fluency_score = $5,
+             vocabulary_score = $6,
+             grammar_score = $7,
+             feedback_summary = $8,
+             strengths = $9,
+             improvements = $10,
+             filler_words_notes = $11,
+             speaking_duration_seconds = $12,
+             evaluation_scale = '100-point',
+             status = 'completed',
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = $13 AND user_id = $14`,
+          [
+            audio_url,
+            transcript,
+            overallScore,
+            contentScore,
+            fluencyScore,
+            vocabularyScore,
+            grammarScore,
+            responseData.feedback_summary,
+            JSON.stringify(responseData.strengths || []),
+            JSON.stringify(responseData.improvements || []),
+            responseData.filler_words_notes,
+            durationSec,
+            sessionId,
+            uid(req)
+          ]
+        );
+      }
+    }
 
-    feedback_summary: aiResult.feedback_summary || '',
-    strengths: aiResult.strengths,
-    improvements: aiResult.improvements,
-
-    grammar: aiResult.grammar,
-    vocabulary: aiResult.vocabulary,
-    coherence: aiResult.coherence,
-    exercises: aiResult.exercises,
-
-    filler_words_notes: aiResult.filler_words_notes || '',
-
-    speaking_duration_seconds:
-      Number.isFinite(Number(speaking_duration_seconds))
-        ? Number(speaking_duration_seconds)
-        : null
-  };
-
-  console.log('Speaking analysis completed:', {
-    overall_score: overallScore,
-    content_score: contentScore,
-    fluency_score: fluencyScore,
-    vocabulary_score: vocabularyScore,
-    grammar_score: grammarScore
-  });
-
-  if (sessionId !== null) {
-  await pool.query(
-    `UPDATE practice_sessions
-     SET
-       recording_url = $1,
-       transcript = $2,
-       overall_score = $3,
-       content_score = $4,
-       fluency_score = $5,
-       vocabulary_score = $6,
-       grammar_score = $7,
-       feedback_summary = $8,
-       strengths = $9,
-       improvements = $10,
-       filler_words_notes = $11,
-       speaking_duration_seconds = $12,
-       evaluation_scale = '100-point',
-       status = 'completed',
-       updated_at = CURRENT_TIMESTAMP
-     WHERE id = $13 AND user_id = $14`,
-    [
-      audio_url,
-      transcript,
-      overallScore,
-      contentScore,
-      fluencyScore,
-      vocabularyScore,
-      grammarScore,
-      responseData.feedback_summary,
-      JSON.stringify(responseData.strengths || []),
-      JSON.stringify(responseData.improvements || []),
-      responseData.filler_words_notes,
-      responseData.speaking_duration_seconds,
-      sessionId,
-      uid(req)
-    ]
-  );
-}
-
-return res.json(responseData);
-}));
+    console.log('Speaking analysis completed:', responseData);
+    return res.json(responseData);
+  }));
 
   router.post('/api/sessions/:id/regenerate-feedback', requireAuth, wrap(async (req, res) => {
     const id = Number(req.params.id);
@@ -592,28 +702,103 @@ return res.json(responseData);
       return res.status(400).json({ error: 'No transcript available for this session' });
     }
 
-    const fluencyScore = Number.isFinite(Number(sessionRow.fluency_score))
-      ? Math.round(Number(sessionRow.fluency_score))
-      : 0;
+    const scale = normalizeScale(req.body?.evaluation_scale || sessionRow.evaluation_scale);
 
     const aiResult = await generateFeedback({
       question: sessionRow.topic || 'General speaking practice',
       level: sessionRow.difficulty || 'intermediate',
       transcript: sessionRow.transcript,
       azureAssessment: {
-        fluencyScore: Math.min(100, fluencyScore * 4)
-      }
+        fluencyScore: scale === 'ielts'
+          ? Math.min(100, Math.round(((Number(sessionRow.fluency_score) || 6) / 9) * 100))
+          : Math.min(100, Math.round((Number(sessionRow.fluency_score) || 0) * 4))
+      },
+      evaluationMode: scale
     });
 
-    const contentScore = Math.round(aiResult.content_score);
-    const grammarScore = Math.round(aiResult.grammar_score);
-    const vocabularyScore = Math.round(aiResult.vocabulary_score);
+    if (scale === 'ielts') {
+      const ieltsData = aiResult.ielts || {};
+      const fluencyBand = roundToHalfBand(ieltsData.fluency_and_coherence?.band ?? sessionRow.fluency_score ?? 6.0);
+      const lexicalBand = roundToHalfBand(ieltsData.lexical_resource?.band ?? sessionRow.vocabulary_score ?? 6.0);
+      const grammarBand = roundToHalfBand(ieltsData.grammatical_range_and_accuracy?.band ?? sessionRow.grammar_score ?? 6.0);
+      const pronBand = roundToHalfBand(ieltsData.pronunciation?.band ?? sessionRow.pronunciation_score ?? 6.0);
+      const overallBand = roundToHalfBand(
+        ieltsData.overall_band ?? ((fluencyBand + lexicalBand + grammarBand + pronBand) / 4)
+      );
+
+      const { rows: updatedRows } = await pool.query(
+        `UPDATE practice_sessions
+         SET
+           overall_score = NULL,
+           overall_band = $1,
+           content_score = NULL,
+           fluency_score = $2,
+           vocabulary_score = $3,
+           grammar_score = $4,
+           pronunciation_score = $5,
+           feedback_summary = $6,
+           strengths = $7,
+           improvements = $8,
+           filler_words_notes = $9,
+           evaluation_scale = 'ielts',
+           updated_at = CURRENT_TIMESTAMP
+         WHERE id = $10 AND user_id = $11
+         RETURNING *`,
+        [
+          overallBand,
+          fluencyBand,
+          lexicalBand,
+          grammarBand,
+          pronBand,
+          aiResult.feedback_summary || '',
+          JSON.stringify(aiResult.strengths || []),
+          JSON.stringify(aiResult.improvements || []),
+          aiResult.filler_words_notes || '',
+          id,
+          uid(req)
+        ]
+      );
+
+      return res.json({
+        session: serializeSession(updatedRows[0]),
+        evaluation: {
+          scale: 'ielts',
+          transcript: sessionRow.transcript,
+          overall_band: overallBand,
+          overall_score: null,
+          content_score: null,
+          fluency_score: fluencyBand,
+          vocabulary_score: lexicalBand,
+          grammar_score: grammarBand,
+          pronunciation_score: pronBand,
+          ielts: ieltsData,
+          feedback_summary: aiResult.feedback_summary || '',
+          strengths: aiResult.strengths || [],
+          improvements: aiResult.improvements || [],
+          grammar: aiResult.grammar || [],
+          vocabulary: aiResult.vocabulary || [],
+          improved_example: aiResult.improved_example || '',
+          coherence: aiResult.coherence || { observations: [], suggestions: [] },
+          exercises: aiResult.exercises || [],
+          filler_words_notes: aiResult.filler_words_notes || '',
+          transcription_notes: aiResult.transcription_notes || '',
+        }
+      });
+    }
+
+    const fluencyScore = Number.isFinite(Number(sessionRow.fluency_score))
+      ? Math.round(Number(sessionRow.fluency_score))
+      : 0;
+    const contentScore = Math.round(aiResult.content_score ?? 12);
+    const grammarScore = Math.round(aiResult.grammar_score ?? 12);
+    const vocabularyScore = Math.round(aiResult.vocabulary_score ?? 12);
     const overallScore = contentScore + fluencyScore + vocabularyScore + grammarScore;
 
     const { rows: updatedRows } = await pool.query(
       `UPDATE practice_sessions
        SET
          overall_score = $1,
+         overall_band = NULL,
          content_score = $2,
          vocabulary_score = $3,
          grammar_score = $4,
@@ -621,6 +806,7 @@ return res.json(responseData);
          strengths = $6,
          improvements = $7,
          filler_words_notes = $8,
+         evaluation_scale = '100-point',
          updated_at = CURRENT_TIMESTAMP
        WHERE id = $9 AND user_id = $10
        RETURNING *`,
@@ -641,25 +827,30 @@ return res.json(responseData);
     res.json({
       session: serializeSession(updatedRows[0]),
       evaluation: {
-        scale: sessionRow.evaluation_scale || '100-point',
+        scale: '100-point',
         transcript: sessionRow.transcript,
         overall_score: overallScore,
+        overall_band: null,
         content_score: contentScore,
         fluency_score: fluencyScore,
         vocabulary_score: vocabularyScore,
         grammar_score: grammarScore,
+        pronunciation_score: null,
+        ielts: null,
         feedback_summary: aiResult.feedback_summary || '',
         strengths: aiResult.strengths || [],
         improvements: aiResult.improvements || [],
         grammar: aiResult.grammar || [],
         vocabulary: aiResult.vocabulary || [],
+        improved_example: aiResult.improved_example || '',
         coherence: aiResult.coherence || { observations: [], suggestions: [] },
         exercises: aiResult.exercises || [],
-        filler_words_notes: aiResult.filler_words_notes || ''
+        filler_words_notes: aiResult.filler_words_notes || '',
+        transcription_notes: aiResult.transcription_notes || '',
       }
     });
   }));
-    
+
   router.post(
     '/api/upload',
     requireAuth,
