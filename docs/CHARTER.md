@@ -29,10 +29,10 @@ The following items were transcribed from the team's MVP2 Individual Tasks docum
 |---|---|---|
 | Production URL | https://speakken.netlify.app/ | Available; core journey not stable |
 | Registration | Successful new-account registration reported 2026-12-05 | TC-01 PASS |
-| Login | Main Page briefly appears, then Login returns | TC-04 FAIL; issue #12 open |
+| Login | User later confirmed the login flow works on retest | TC-04 PASS (user-reported retest); issue #12 closed |
 | AI feedback defect | Issue #13 | Closed in GitHub 2026-12-05; production retest still required |
 | Production QA cases | docs/qa/test-cases.md | 16 cases documented; 2 executed |
-| QA report | docs/qa/qa-report-mvp3.md | Updated; 1 PASS, 1 FAIL, 14 NOT RUN |
+| QA report | docs/qa/qa-report-mvp3.md | Updated; 2 PASS, 0 FAIL, 14 NOT RUN |
 | README | Team, setup caveats, deployment and QA notes | Updated in documentation branch |
 | SRS | Root-level SRS.md | Version 1.2; statuses reconciled with current evidence |
 | API reference | docs/API.md | Source route inventory; production contract not verified |
@@ -58,4 +58,4 @@ The production Beta must not be represented as accepted until the primary studen
 
 Assel coordinates the QA schedule, maintains test evidence and defect tracking, reconciles SRS/Charter/README status, confirms owners and due dates with team members, and prepares the Beta release review and final defense.
 
-**Overall assessment:** MVP3 documentation is being prepared. TC-01 passed; TC-04 failed; TC-10 requires a production retest even though issue #13 is closed in GitHub. The product is not yet verified as release-ready.
+**Overall assessment:** MVP3 documentation is being prepared. TC-01 and TC-04 are PASS (TC-04 based on the user's reported retest); TC-10 requires a production retest even though issue #13 is closed in GitHub. The product is not yet verified as release-ready.
