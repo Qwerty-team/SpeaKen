@@ -5,9 +5,9 @@
 **Environment:** Production — https://speakken.netlify.app/  
 **Test suite:** [Production Beta Test Cases](test-cases.md)
 
-## Executive Summary
+## Executive summary
 
-Production QA is in progress. Two of sixteen planned test cases have been executed based on the test session reported on 2026-12-05.
+Production QA remains in progress. The available execution log contains two executed tests out of sixteen.
 
 | Status | Count |
 |---|---:|
@@ -15,39 +15,37 @@ Production QA is in progress. Two of sixteen planned test cases have been execut
 | FAIL | 1 |
 | BLOCKED | 0 |
 | NOT RUN | 14 |
-| Total | 16 |
+| **Total** | **16** |
 
-## Executed Tests
+## Executed tests
 
 ### TC-01 — Registration: PASS
 
-A new account was registered successfully in the production application. Evidence is currently the tester's execution report; attach a screenshot with personal information hidden if available.
+A new account was registered successfully in the production application. Evidence is currently the tester's execution report. Attach a screenshot with personal information hidden when available.
 
 ### TC-04 — Login and redirect: FAIL
 
-After submitting valid login credentials, the Main Page appeared briefly and the application returned to the Login page. The exact root cause is unknown. Browser Console and Network evidence have not yet been captured.
+After valid login credentials were submitted, the Main Page appeared briefly and the application returned to Login. The exact root cause is unknown. Browser Console and Network evidence have not yet been captured.
 
-Investigate:
-- Login response and subsequent protected API response status codes.
-- Whether the browser stores and sends the session cookie.
-- CORS and credential configuration.
-- Frontend authentication state and protected-route redirect logic.
+Investigate the login response and subsequent protected API status, cookie storage/sending, CORS credentials, and frontend authentication state. These are hypotheses only; do not state a root cause until evidence confirms it.
 
-Do not include passwords, JWT values, or cookie values in screenshots or logs.
+## Defect status
 
-## Known Major Defect
+- **Issue #12 — Login redirect:** Open in GitHub. Classify as Major provisionally because it blocks the primary authenticated student journey. Root cause and fix are not verified.
+- **Issue #13 — AI feedback display:** Closed in GitHub on 2026-12-05. The QA test suite still records TC-10 as NOT RUN because a production retest and evidence have not been supplied. Do not equate issue closure with a passing production test.
 
-GitHub issue [#13 — AI feedback is not displayed after audio submission](https://github.com/Qwerty-team/SpeaKen/issues/13) remains open. TC-10 must be executed and the issue investigated before the Beta can be considered stable.
+Never include passwords, JWTs, cookie values, or API secrets in screenshots/logs.
 
-## Release Assessment
+## Release assessment
 
-The application is deployed, but the main login journey has a reported failure. The Beta is therefore **not yet QA-approved**. Complete the remaining production tests, resolve or formally accept Major defects, and attach evidence before publishing a final Beta release.
+The frontend is deployed, but the reported login journey fails and the majority of production tests have not been executed. The Beta is **not QA-approved**.
 
-## Next Actions
+## Next actions
 
-1. Diagnose and fix the TC-04 login redirect failure.
-2. Retest TC-04 and TC-16 after the fix.
-3. Investigate issue #13 and execute TC-08, TC-10, and TC-12.
-4. Execute the remaining test cases and update the test summary from actual results.
-5. Review SRS statuses and NFR measurements against implementation evidence.
-6. Complete release notes and Beta tag only after release-readiness review.
+1. Reproduce issue #12 and capture sanitized Console/Network details.
+2. Fix the confirmed login/session defect and retest TC-04 and TC-16.
+3. Retest TC-10 following issue #13 closure; capture the displayed AI feedback.
+4. Execute TC-08 and TC-12 for recording and pronunciation.
+5. Complete remaining production tests and update statuses only from actual results.
+6. Confirm production backend URL, API contract, deployment configuration, and release notes.
+7. Publish a Beta tag only after the project team reviews and accepts the release gate.
