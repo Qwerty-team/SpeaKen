@@ -6,7 +6,7 @@
 **Environment:** Production  
 **Application URL:** https://speakken.netlify.app/  
 **Testing Phase:** MVP3 — Beta Testing  
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-05 (login retest status updated)
 
 ## 1. Test execution rules
 
@@ -24,7 +24,7 @@ Run each scenario on the deployed production application. Record the actual resu
 | TC-01 | Registration | Register using valid information | Account is created successfully | PASS |
 | TC-02 | Registration | Register using invalid email format | Validation error is displayed | NOT RUN |
 | TC-03 | Registration | Register using an existing email | Duplicate account is rejected | NOT RUN |
-| TC-04 | Login | Login using valid credentials and open Main Page | User remains authenticated and Main Page stays open | FAIL |
+| TC-04 | Login | Login using valid credentials and open Main Page | User remains authenticated and Main Page stays open | PASS |
 | TC-05 | Login | Login using an incorrect password | Login is rejected with an error message | NOT RUN |
 | TC-06 | Authentication | Open a protected page without authentication | Unauthorized access is prevented | NOT RUN |
 | TC-07 | Topics | Open the practice topic catalog | Available topics are displayed | NOT RUN |
@@ -43,7 +43,7 @@ Run each scenario on the deployed production application. Record the actual resu
 | Date | Tester | Test ID | Actual result | Status | Evidence |
 |---|---|---|---|---|---|
 | 2026-12-05 | Assel | TC-01 | A new account was registered successfully on production | PASS | Tester-reported execution; screenshot with personal data hidden may be attached |
-| 2026-12-05 | Assel | TC-04 | After Login, Main Page appeared briefly and the application returned to Login | FAIL | Tester-reported execution; browser Console/Network evidence not yet captured |
+| 2026-12-05 | Assel | TC-04 | Initial run failed: Main Page appeared briefly, then Login returned. On a later retest, the user confirmed the application now works correctly and the login flow succeeds. | PASS (retest, user-reported) | User confirmation in ChatGPT on 2026-12-05; attach screenshot/video from production if available |
 
 For TC-04, the root cause is **not confirmed**. Investigate login response, subsequent protected API status, cookie storage/sending, CORS credentials, and frontend auth-state/redirect logic. These are investigation hypotheses, not established causes.
 
@@ -60,8 +60,8 @@ A GitHub issue being closed is a workflow state, not proof that the production a
 
 | Status | Count |
 |---|---:|
-| PASS | 1 |
-| FAIL | 1 |
+| PASS | 2 |
+| FAIL | 0 |
 | BLOCKED | 0 |
 | NOT RUN | 14 |
 | **Total** | **16** |
@@ -70,10 +70,10 @@ A GitHub issue being closed is a workflow state, not proof that the production a
 
 ## 6. Conclusion and next actions
 
-Registration passed in the reported production test. The login-to-Main-Page flow failed and blocks acceptance of the main student journey until fixed and retested. The exact cause has not been established.
+Registration passed in the reported production test. The initial login-to-Main-Page run failed. A later user-reported retest on 2026-12-05 confirmed that the application and login flow now work correctly; TC-04 is updated to PASS. The technical root cause and fix commit have not been independently verified.
 
-1. Reproduce issue #12 and capture sanitized Console/Network evidence (no passwords, tokens, or cookie values).
-2. Diagnose and fix the confirmed cause; retest TC-04 and TC-16.
+1. Verify the login fix commit and retain sanitized production retest evidence for TC-04.
+2. Execute TC-16 to verify session refresh behavior.
 3. Retest TC-10 after issue #13 closure and record actual feedback output.
 4. Execute TC-08 and TC-12 to verify recording, AI analysis, and pronunciation results.
 5. Run the remaining tests and attach dated evidence.
