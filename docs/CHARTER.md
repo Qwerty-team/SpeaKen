@@ -1,77 +1,59 @@
-# SpeaKen — Project Charter Status
+# SpeaKen — Project Charter and MVP Delivery Status
 
 **Project:** SpeaKen — AI-Powered Speaking Learning Platform  
 **Team:** QWERTY  
 **Project Manager:** Assel  
-**Team Members:** Assel, Kaussar, Alsu, Dilnaz  
-**Document:** MVP2 Requirements and MVP3 Delivery Status  
-**Status:** Draft — Pending Verification
-
----
+**Current team:** Assel (PM), Kaussar (Frontend), Alsu (Database), Dilnaz (Backend)  
+**Status:** Working status — evidence-based review, 2026-12-05
 
 ## 1. Project Overview
 
-SpeaKen is an AI-powered English speaking learning platform designed to help students improve their speaking skills through practice sessions, audio recording, and personalized feedback.
+SpeaKen is an English speaking practice platform. The project uses a React/Vite frontend, Node.js/Express backend, and PostgreSQL database. Azure AI Speech and Gemini are intended AI-service integrations; their production behavior must be verified through tests and configuration review.
 
-The project is developed by Team QWERTY using a React/Vite frontend, Node.js/Express backend, and PostgreSQL database.
+## 2. MVP2 Assigned Requirements
 
-## 2. MVP2 Requirements
+The following items were transcribed from the team's MVP2 Individual Tasks document. That document is not the original Milestone 2 Project Charter, so this section records assigned tasks rather than claiming that it reproduces the original Charter's acceptance criteria.
 
-The following requirements are taken from the MVP2 Individual Tasks document for Wednesday Groups, 4th Group.
-
-| No. | Requirement | Expected Evidence | Status |
-|---|---|---|---|
-| 1 | Email verification | Successful email verification test on the deployed application | Not Verified |
-| 2 | Forgot password | Successful password recovery test | Not Verified |
-| 3 | Three feedbacks | Three documented user feedback responses | Not Verified |
-| 4 | Video advertisement promotion | Link to the project advertisement video | Not Verified |
-| 5 | C1-level vocabulary collection — bonus | C1 vocabulary collection related to the seasons of the year | Not Verified |
-
-**Source:** MVP2 Individual Tasks, Wednesday Groups, 4th Group, page 2.
-
-## 3. MVP2 Delivery Assessment
-
-The requirements above are recorded as the team's assigned MVP2 tasks. Their completion must be confirmed using implementation evidence, test results, or submitted materials.
-
-No requirement is marked as completed until supporting evidence is available.
-
-## 4. MVP3 Delivery Status
-
-MVP3 focuses on delivering a stable, production-deployed Beta version of SpeaKen.
-
-The following areas require verification:
-
-| Area | Required Result | Status |
+| Requirement | Evidence required | Current status |
 |---|---|---|
-| Production Beta | Application accessible through its public production URL | Pending Verification |
-| Core Functionality | Main user flow works on production | Pending Verification |
-| Quality Assurance | Production test cases documented and executed | Pending Verification |
-| Defect Tracking | GitHub Issues classified by severity and status | Pending Verification |
-| Repository | README, code structure, and Beta release prepared | Pending Verification |
-| SRS | User stories updated with Done, Partial, or Deferred status | Pending Verification |
-| Documentation | QA report and project documentation completed | Pending Verification |
+| Email verification | Successful verification flow on the deployed application | Not verified |
+| Forgot password | Successful password recovery test | Not verified |
+| Three feedbacks | Three genuine, documented user feedback responses | Not verified |
+| Video advertisement promotion | Published advertisement video URL | Not provided |
+| C1-level vocabulary collection (bonus) | Implemented and accessible C1 vocabulary collection | Not verified |
 
-## 5. Known Limitations and Outstanding Evidence
+## 3. MVP3 Delivery Status
 
-The following evidence must be collected before the final status can be confirmed:
+| Deliverable | Evidence reviewed | Current status |
+|---|---|---|
+| Production URL | https://speakken.netlify.app/ | Available; core flow not yet stable |
+| Registration | Successful new-account registration reported on 2026-12-05 | PASS for TC-01 |
+| Login and main-page flow | Main Page briefly appears, then returns to Login | FAIL for TC-04; investigation required |
+| Production QA test cases | docs/qa/test-cases.md | Documented; execution in progress |
+| Defect tracking | Open issue #13 for AI feedback display; login defect observed during QA | Open / requires triage |
+| README | Updated team and current QA caveat | Updated in this documentation branch |
+| SRS | Root-level SRS.md exists; implementation status needs evidence-based reconciliation | Needs update |
+| Beta release | No verified release evidence reviewed in this update | Not prepared/verified |
 
-- Production test results for email verification and password recovery.
+## 4. Quality Gate
+
+The production Beta must not be represented as fully accepted until the main student journey is stable. At minimum, registration, login, topic selection, audio submission, AI feedback, and session persistence must be tested on production. Critical and Major defects must be fixed or explicitly justified and accepted by the project team.
+
+## 5. Outstanding Evidence
+
+- Production test evidence for email verification and password recovery.
 - Three actual user feedback responses.
 - Advertisement video link.
-- Evidence that the C1 vocabulary collection is implemented and accessible.
-- Production test results for the MVP3 core user flow.
-- Final review of open GitHub Issues and known limitations.
+- Evidence of the C1 vocabulary collection.
+- Browser Console and Network evidence for the Login redirect failure.
+- Resolution and retest evidence for issue #13.
+- Remaining production test results.
+- Confirmed backend production URL, frontend source location, and API documentation.
+- Final SRS statuses and verified NFR measurements.
+- Beta tag, release notes, and release-readiness review.
 
-## 6. Final Project Assessment
+## 6. Project Manager Responsibilities
 
-**Overall status:** Pending Verification.
+Assel coordinates the QA schedule, maintains test evidence and defect tracking, reconciles SRS/Charter/README status, confirms ownership and due dates with team members, and prepares the Beta release review and final defense.
 
-The final assessment will be updated after production testing, review of the GitHub repository, and collection of the required evidence.
-
-The Project Manager is responsible for coordinating documentation, tracking requirements, collecting QA evidence, and preparing the final submission.
-
----
-
-**Prepared by:** Assel — Project Manager, Team QWERTY  
-**Project:** SpeaKen  
-**Document path:** `/docs/CHARTER.md`
+**Overall assessment:** MVP3 QA is in progress. TC-01 passed; TC-04 failed in the reported production run. The product is not yet verified as release-ready.
