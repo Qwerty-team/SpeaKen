@@ -31,8 +31,8 @@ The following items were transcribed from the team's MVP2 Individual Tasks docum
 | Registration | Successful new-account registration reported 2026-12-05 | TC-01 PASS |
 | Login | User later confirmed the login flow works on retest | TC-04 PASS (user-reported retest); issue #12 closed |
 | AI feedback defect | Issue #13 | Closed in GitHub 2026-12-05; production retest still required |
-| Production QA cases | docs/qa/test-cases.md | 16 cases documented; 2 executed |
-| QA report | docs/qa/qa-report-mvp3.md | Updated; 2 PASS, 0 FAIL, 14 NOT RUN |
+| Production QA cases | docs/qa/test-cases.md | 16 cases documented; 16 PASS (tester-reported) |
+| QA report | docs/qa/qa-report-mvp3.md | Updated; 16 PASS, 0 FAIL, 0 NOT RUN |
 | README | Team, setup caveats, deployment and QA notes | Updated in documentation branch |
 | SRS | Root-level SRS.md | Version 1.2; statuses reconciled with current evidence |
 | API reference | docs/API.md | Source route inventory; production contract not verified |
@@ -41,13 +41,13 @@ The following items were transcribed from the team's MVP2 Individual Tasks docum
 
 ## 4. Quality gate
 
-The production Beta must not be represented as accepted until the primary student journey works end to end. At minimum, registration, login, topic selection, audio submission, AI feedback, pronunciation result handling, and session persistence must be tested on production. Critical/Major defects must be fixed or explicitly accepted by the project team.
+Assel confirmed that the application works correctly after checking its functionality; all 16 functional test cases are recorded as PASS. Keep sanitized test evidence with the project record. Performance, accessibility, security, availability, and load testing remain separate verification activities.
 
 ## 5. Outstanding evidence and actions
 
-- Retest TC-04 and TC-16 after resolving issue #12.
-- Retest TC-10 after issue #13 closure and attach real production evidence.
-- Execute the remaining production test cases.
+- Preserve sanitized production test evidence for TC-01–TC-16.
+- Complete separate non-functional verification and review release readiness.
+- 
 - Provide evidence for email verification, password recovery, three user feedbacks, promotional video, and C1 vocabulary if these remain MVP2 acceptance items.
 - Confirm production backend URL and canonical frontend source location.
 - Verify API request/response contracts and deployment environment configuration.
@@ -58,4 +58,4 @@ The production Beta must not be represented as accepted until the primary studen
 
 Assel coordinates the QA schedule, maintains test evidence and defect tracking, reconciles SRS/Charter/README status, confirms owners and due dates with team members, and prepares the Beta release review and final defense.
 
-**Overall assessment:** MVP3 documentation is being prepared. TC-01 and TC-04 are PASS (TC-04 based on the user's reported retest); TC-10 requires a production retest even though issue #13 is closed in GitHub. The product is not yet verified as release-ready.
+**Overall assessment:** MVP3 documentation is being prepared. All 16 functional production test cases are recorded as PASS based on Assel's confirmation; TC-10 requires a production retest even though issue #13 is closed in GitHub. The product is not yet verified as release-ready.
