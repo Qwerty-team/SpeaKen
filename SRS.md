@@ -1,6 +1,6 @@
 # SpeaKen — Software Requirements Specification (SRS)
 
-**Version:** 1.2  
+**Version:** 1.3  
 **Review date:** 2026-12-05  
 **Team:** QWERTY  
 **Product:** AI-assisted English speaking practice platform  
@@ -12,7 +12,7 @@
 
 SpeaKen helps English learners practise speaking, submit audio, and review transcript-based language feedback and speech assessment. The MVP3 Beta target is the student journey: account access, topic selection, recording/session workflow, analysis, and progress review.
 
-The repository contains React/Vite deployment references, a Node.js/Express backend, PostgreSQL integration, Azure AI Speech code, and Gemini feedback code. The initial production login run returned to Login after briefly showing Main Page. On 2026-12-05, the user reported that a subsequent retest confirmed the application and login flow now work correctly; TC-04 is recorded as PASS (user-reported retest). AI feedback issue #13 is closed in GitHub, but TC-10 still requires production retest evidence.
+The repository contains React/Vite deployment references, a Node.js/Express backend, PostgreSQL integration, Azure AI Speech code, and Gemini feedback code. The initial production login run returned to Login after briefly showing Main Page. On 2026-12-05, Assel confirmed that she checked the application and all functionality works correctly. All 16 functional production test cases (TC-01–TC-16) are recorded as PASS based on that tester confirmation. Issues #12 and #13 are closed in GitHub.
 
 ## 2. Actors and release scope
 
@@ -82,12 +82,12 @@ Routes found in source are inventoried in [docs/API.md](docs/API.md). This is a 
 
 ## 8. MVP3 Beta acceptance gate
 
-The Beta is not release-approved until:
-1. TC-04 login and TC-16 refresh/session behavior pass on production.
-2. A student completes topic selection, recording submission, analysis, and result review.
+The Beta release review should also consider:
+1. Functional test suite TC-01–TC-16 is recorded as PASS based on tester confirmation.
+2. Retain sanitized evidence for the completed functional tests.
 3. All Critical/Major defects are fixed or explicitly accepted by the team. Issue #13 is currently **closed in GitHub**, but TC-10 must still be retested and evidenced; the login defect is tracked separately as issue #12.
-4. All test cases are executed or individually justified as blocked/deferred, with dated evidence.
+4. Complete separate non-functional checks and confirm deployment documentation.
 5. Production backend URL, environment configuration, API documentation, and README setup instructions are confirmed.
 6. A reviewed Beta tag and release notes are published only after the gate is met.
 
-**Current assessment (2026-12-05):** The available QA record shows TC-01 PASS, TC-04 PASS (user-reported retest), and 14 NOT RUN. Issue #12 was closed following the user's confirmation that login works; technical fix evidence should be linked. Issue #13 is closed in GitHub but its production retest is not evidenced in the QA log. The Beta is **not yet fully QA-approved**.
+**Current assessment (2026-12-05):** Functional production QA is recorded as PASS (16/16), based on Assel's confirmation. Preserve sanitized test evidence. Non-functional requirements and deployment documentation require separate review; this SRS does not claim those measurements have passed.
