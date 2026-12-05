@@ -4,56 +4,58 @@
 **Team:** QWERTY  
 **Project Manager:** Assel  
 **Current team:** Assel (PM), Kaussar (Frontend), Alsu (Database), Dilnaz (Backend)  
-**Status:** Working status — evidence-based review, 2026-12-05
+**Review date:** 2026-12-05  
+**Status:** Evidence-based working status
 
-## 1. Project Overview
+## 1. Project overview
 
-SpeaKen is an English speaking practice platform. The project uses a React/Vite frontend, Node.js/Express backend, and PostgreSQL database. Azure AI Speech and Gemini are intended AI-service integrations; their production behavior must be verified through tests and configuration review.
+SpeaKen is an English speaking practice platform. The repository indicates a React/Vite frontend, Node.js/Express backend, PostgreSQL database, and integrations for Azure AI Speech and Gemini. Production behavior of AI services must be confirmed through test evidence.
 
-## 2. MVP2 Assigned Requirements
+## 2. MVP2 assigned requirements
 
-The following items were transcribed from the team's MVP2 Individual Tasks document. That document is not the original Milestone 2 Project Charter, so this section records assigned tasks rather than claiming that it reproduces the original Charter's acceptance criteria.
+The following items were transcribed from the team's MVP2 Individual Tasks document. That document is not the original Milestone 2 Project Charter; therefore, this section records assigned tasks rather than claiming to reproduce the original Charter's acceptance criteria.
 
 | Requirement | Evidence required | Current status |
 |---|---|---|
-| Email verification | Successful verification flow on the deployed application | Not verified |
+| Email verification | Successful verification flow on deployed application | Not verified |
 | Forgot password | Successful password recovery test | Not verified |
-| Three feedbacks | Three genuine, documented user feedback responses | Not verified |
+| Three user feedbacks | Three genuine, documented user feedback responses | Not provided |
 | Video advertisement promotion | Published advertisement video URL | Not provided |
 | C1-level vocabulary collection (bonus) | Implemented and accessible C1 vocabulary collection | Not verified |
 
-## 3. MVP3 Delivery Status
+## 3. MVP3 delivery status
 
 | Deliverable | Evidence reviewed | Current status |
 |---|---|---|
-| Production URL | https://speakken.netlify.app/ | Available; core flow not yet stable |
-| Registration | Successful new-account registration reported on 2026-12-05 | PASS for TC-01 |
-| Login and main-page flow | Main Page briefly appears, then returns to Login | FAIL for TC-04; investigation required |
-| Production QA test cases | docs/qa/test-cases.md | Documented; execution in progress |
-| Defect tracking | Open issue #13 for AI feedback display; login defect observed during QA | Open / requires triage |
-| README | Updated team and current QA caveat | Updated in this documentation branch |
-| SRS | Root-level SRS.md exists; implementation status needs evidence-based reconciliation | Needs update |
-| Beta release | No verified release evidence reviewed in this update | Not prepared/verified |
+| Production URL | https://speakken.netlify.app/ | Available; core journey not stable |
+| Registration | Successful new-account registration reported 2026-12-05 | TC-01 PASS |
+| Login | Main Page briefly appears, then Login returns | TC-04 FAIL; issue #12 open |
+| AI feedback defect | Issue #13 | Closed in GitHub 2026-12-05; production retest still required |
+| Production QA cases | docs/qa/test-cases.md | 16 cases documented; 2 executed |
+| QA report | docs/qa/qa-report-mvp3.md | Updated; 1 PASS, 1 FAIL, 14 NOT RUN |
+| README | Team, setup caveats, deployment and QA notes | Updated in documentation branch |
+| SRS | Root-level SRS.md | Version 1.2; statuses reconciled with current evidence |
+| API reference | docs/API.md | Source route inventory; production contract not verified |
+| Architecture decisions | docs/adr/ | ADR records current architectural decisions |
+| Beta release | No MVP3 Beta tag/release verified | Not ready for approval |
 
-## 4. Quality Gate
+## 4. Quality gate
 
-The production Beta must not be represented as fully accepted until the main student journey is stable. At minimum, registration, login, topic selection, audio submission, AI feedback, and session persistence must be tested on production. Critical and Major defects must be fixed or explicitly justified and accepted by the project team.
+The production Beta must not be represented as accepted until the primary student journey works end to end. At minimum, registration, login, topic selection, audio submission, AI feedback, pronunciation result handling, and session persistence must be tested on production. Critical/Major defects must be fixed or explicitly accepted by the project team.
 
-## 5. Outstanding Evidence
+## 5. Outstanding evidence and actions
 
-- Production test evidence for email verification and password recovery.
-- Three actual user feedback responses.
-- Advertisement video link.
-- Evidence of the C1 vocabulary collection.
-- Browser Console and Network evidence for the Login redirect failure.
-- Resolution and retest evidence for issue #13.
-- Remaining production test results.
-- Confirmed backend production URL, frontend source location, and API documentation.
-- Final SRS statuses and verified NFR measurements.
-- Beta tag, release notes, and release-readiness review.
+- Retest TC-04 and TC-16 after resolving issue #12.
+- Retest TC-10 after issue #13 closure and attach real production evidence.
+- Execute the remaining production test cases.
+- Provide evidence for email verification, password recovery, three user feedbacks, promotional video, and C1 vocabulary if these remain MVP2 acceptance items.
+- Confirm production backend URL and canonical frontend source location.
+- Verify API request/response contracts and deployment environment configuration.
+- Measure NFRs; do not claim unmeasured performance, availability, security, or load results.
+- Review release notes and create a Beta tag only after acceptance gate approval.
 
-## 6. Project Manager Responsibilities
+## 6. Project Manager responsibilities
 
-Assel coordinates the QA schedule, maintains test evidence and defect tracking, reconciles SRS/Charter/README status, confirms ownership and due dates with team members, and prepares the Beta release review and final defense.
+Assel coordinates the QA schedule, maintains test evidence and defect tracking, reconciles SRS/Charter/README status, confirms owners and due dates with team members, and prepares the Beta release review and final defense.
 
-**Overall assessment:** MVP3 QA is in progress. TC-01 passed; TC-04 failed in the reported production run. The product is not yet verified as release-ready.
+**Overall assessment:** MVP3 documentation is being prepared. TC-01 passed; TC-04 failed; TC-10 requires a production retest even though issue #13 is closed in GitHub. The product is not yet verified as release-ready.
