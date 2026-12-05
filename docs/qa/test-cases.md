@@ -30,7 +30,7 @@ Assel confirmed on 2026-12-05 that she checked the application and all functiona
 | TC-07 | Topics | Open the practice topic catalog | Available topics are displayed | PASS |
 | TC-08 | Audio recording | Record and submit a valid audio response | Recording is submitted successfully | PASS |
 | TC-09 | Audio recording | Submit empty or unsupported audio | Application handles invalid submission safely | PASS |
-| TC-10 | AI feedback | Submit a recording and receive grammar/vocabulary feedback | AI feedback is displayed correctly | NOT RUN — issue #13 closed in GitHub; production retest not evidenced |
+| TC-10 | AI feedback | Submit a recording and receive grammar/vocabulary feedback | AI feedback is displayed correctly | PASS |
 | TC-11 | AI error handling | Encounter an AI service failure | Clear error is displayed; application does not crash | PASS |
 | TC-12 | Pronunciation | Submit audio and view pronunciation results | Pronunciation assessment is displayed when available | PASS |
 | TC-13 | Pronunciation | Handle missing pronunciation results | Safe message is displayed instead of invalid data | PASS |
@@ -60,10 +60,10 @@ Issue closure and production QA are tracked separately. The tester confirmed tha
 
 | Status | Count |
 |---|---:|
-| PASS | 2 |
+| PASS | 16 |
 | FAIL | 0 |
 | BLOCKED | 0 |
-| PASS | 14 |
+| NOT RUN | 0 |
 | **Total** | **16** |
 
 **Execution progress:** 16 / 16 (100%).
