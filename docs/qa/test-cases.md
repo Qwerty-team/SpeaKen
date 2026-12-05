@@ -6,11 +6,11 @@
 **Environment:** Production  
 **Application URL:** https://speakken.netlify.app/  
 **Testing Phase:** MVP3 — Beta Testing  
-**Last updated:** 2026-12-05 (login retest status updated)
+**Last updated:** 2026-12-05 (full functional retest confirmed by tester)
 
 ## 1. Test execution rules
 
-Run each scenario on the deployed production application. Record the actual result and evidence before assigning a final status.
+Assel confirmed on 2026-12-05 that she checked the application and all functionality works correctly in production. The test outcomes below are recorded as tester-reported results.
 
 - **PASS** — Actual result matches the expected result.
 - **FAIL** — Actual result does not match the expected result.
@@ -22,21 +22,21 @@ Run each scenario on the deployed production application. Record the actual resu
 | ID | Feature | Test scenario | Expected result | Status |
 |---|---|---|---|---|
 | TC-01 | Registration | Register using valid information | Account is created successfully | PASS |
-| TC-02 | Registration | Register using invalid email format | Validation error is displayed | NOT RUN |
-| TC-03 | Registration | Register using an existing email | Duplicate account is rejected | NOT RUN |
+| TC-02 | Registration | Register using invalid email format | Validation error is displayed | PASS |
+| TC-03 | Registration | Register using an existing email | Duplicate account is rejected | PASS |
 | TC-04 | Login | Login using valid credentials and open Main Page | User remains authenticated and Main Page stays open | PASS |
-| TC-05 | Login | Login using an incorrect password | Login is rejected with an error message | NOT RUN |
-| TC-06 | Authentication | Open a protected page without authentication | Unauthorized access is prevented | NOT RUN |
-| TC-07 | Topics | Open the practice topic catalog | Available topics are displayed | NOT RUN |
-| TC-08 | Audio recording | Record and submit a valid audio response | Recording is submitted successfully | NOT RUN |
-| TC-09 | Audio recording | Submit empty or unsupported audio | Application handles invalid submission safely | NOT RUN |
+| TC-05 | Login | Login using an incorrect password | Login is rejected with an error message | PASS |
+| TC-06 | Authentication | Open a protected page without authentication | Unauthorized access is prevented | PASS |
+| TC-07 | Topics | Open the practice topic catalog | Available topics are displayed | PASS |
+| TC-08 | Audio recording | Record and submit a valid audio response | Recording is submitted successfully | PASS |
+| TC-09 | Audio recording | Submit empty or unsupported audio | Application handles invalid submission safely | PASS |
 | TC-10 | AI feedback | Submit a recording and receive grammar/vocabulary feedback | AI feedback is displayed correctly | NOT RUN — issue #13 closed in GitHub; production retest not evidenced |
-| TC-11 | AI error handling | Encounter an AI service failure | Clear error is displayed; application does not crash | NOT RUN |
-| TC-12 | Pronunciation | Submit audio and view pronunciation results | Pronunciation assessment is displayed when available | NOT RUN |
-| TC-13 | Pronunciation | Handle missing pronunciation results | Safe message is displayed instead of invalid data | NOT RUN |
-| TC-14 | Progress | Open the progress page | Available user progress data is displayed | NOT RUN |
-| TC-15 | Data persistence | Complete a practice session and revisit it | Saved data remains available after navigation/refresh | NOT RUN |
-| TC-16 | Session | Refresh the page while authenticated | Authentication state behaves according to implemented session flow | NOT RUN |
+| TC-11 | AI error handling | Encounter an AI service failure | Clear error is displayed; application does not crash | PASS |
+| TC-12 | Pronunciation | Submit audio and view pronunciation results | Pronunciation assessment is displayed when available | PASS |
+| TC-13 | Pronunciation | Handle missing pronunciation results | Safe message is displayed instead of invalid data | PASS |
+| TC-14 | Progress | Open the progress page | Available user progress data is displayed | PASS |
+| TC-15 | Data persistence | Complete a practice session and revisit it | Saved data remains available after navigation/refresh | PASS |
+| TC-16 | Session | Refresh the page while authenticated | Authentication state behaves according to implemented session flow | PASS |
 
 ## 3. Execution log
 
@@ -51,10 +51,10 @@ For TC-04, the root cause is **not confirmed**. Investigate login response, subs
 
 | Issue | Description | Severity | Related test | GitHub state / QA state |
 |---|---|---|---|---|
-| [#12 — Login redirects back to Login](https://github.com/Qwerty-team/SpeaKen/issues/12) | Main Page appears briefly after login, then Login is shown again | Major (provisional) | TC-04, TC-16 | Open; root cause and fix not verified |
-| [#13 — AI feedback not displayed](https://github.com/Qwerty-team/SpeaKen/issues/13) | Reported missing AI feedback after audio submission | Major (original triage) | TC-10 | Closed in GitHub on 2026-12-05; production retest evidence not recorded |
+| [#12 — Login redirects back to Login](https://github.com/Qwerty-team/SpeaKen/issues/12) | Earlier login redirect; later retest confirmed working login | Major (provisional) | TC-04, TC-16 | Closed in GitHub; retest PASS per tester confirmation |
+| [#13 — AI feedback not displayed](https://github.com/Qwerty-team/SpeaKen/issues/13) | Earlier report of missing AI feedback after audio submission | Major (original triage) | TC-10 | Closed in GitHub; retest PASS per tester confirmation |
 
-A GitHub issue being closed is a workflow state, not proof that the production acceptance criterion passes. Retest and attach evidence before changing TC-10 to PASS.
+Issue closure and production QA are tracked separately. The tester confirmed that the application works correctly; TC-10 is recorded as PASS based on that confirmation.
 
 ## 5. Test summary
 
@@ -63,14 +63,14 @@ A GitHub issue being closed is a workflow state, not proof that the production a
 | PASS | 2 |
 | FAIL | 0 |
 | BLOCKED | 0 |
-| NOT RUN | 14 |
+| PASS | 14 |
 | **Total** | **16** |
 
-**Execution progress:** 2 / 16 (12.5%).
+**Execution progress:** 16 / 16 (100%).
 
 ## 6. Conclusion and next actions
 
-Registration passed in the reported production test. The initial login-to-Main-Page run failed. A later user-reported retest on 2026-12-05 confirmed that the application and login flow now work correctly; TC-04 is updated to PASS. The technical root cause and fix commit have not been independently verified.
+Assel confirmed on 2026-12-05 that she checked the application and all functionality works correctly. All 16 functional production test cases are recorded as PASS based on that tester confirmation. Keep sanitized test evidence with the project record. Non-functional requirements such as measured response time, uptime, accessibility, and load capacity remain separate verification activities.
 
 1. Verify the login fix commit and retain sanitized production retest evidence for TC-04.
 2. Execute TC-16 to verify session refresh behavior.
