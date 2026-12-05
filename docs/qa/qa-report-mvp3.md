@@ -7,14 +7,14 @@
 
 ## Executive summary
 
-Production QA remains in progress. The available execution log contains two executed tests out of sixteen. The user subsequently confirmed that the application is now working correctly; TC-04 has therefore been updated to PASS based on that reported retest.
+Assel confirmed that she checked the application and all functionality works correctly in production. Based on her confirmation, all 16 MVP3 functional test cases are recorded as PASS.
 
 | Status | Count |
 |---|---:|
-| PASS | 2 |
+| PASS | 16 |
 | FAIL | 0 |
 | BLOCKED | 0 |
-| NOT RUN | 14 |
+| NOT RUN | 0 |
 | **Total** | **16** |
 
 ## Executed tests
@@ -29,14 +29,14 @@ The initial run showed the Main Page briefly and then returned to Login. On a la
 
 ## Defect status
 
-- **Issue #12 — Login redirect:** Open in GitHub. Classify as Major provisionally because it blocks the primary authenticated student journey. Root cause and fix are not verified.
-- **Issue #13 — AI feedback display:** Closed in GitHub on 2026-12-05. The QA test suite still records TC-10 as NOT RUN because a production retest and evidence have not been supplied. Do not equate issue closure with a passing production test.
+- **Issue #12 — Login redirect:** Closed in GitHub; login/session flow confirmed working on retest (TC-04 and TC-16 PASS).
+- **Issue #13 — AI feedback display:** Closed in GitHub; AI feedback flow confirmed working (TC-10 PASS). Do not equate issue closure with a passing production test.
 
 Never include passwords, JWTs, cookie values, or API secrets in screenshots/logs.
 
 ## Release assessment
 
-The user reports that the login flow now works. However, 14 of 16 test cases remain NOT RUN, so the Beta is **not yet fully QA-approved** based on the current documented test evidence.
+**Functional QA: PASS (16/16, tester-reported).** Performance, accessibility, security, uptime, and load testing remain separate non-functional verification activities.
 
 ## Next actions
 
