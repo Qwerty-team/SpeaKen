@@ -12,7 +12,7 @@
 
 SpeaKen helps English learners practise speaking, submit audio, and review transcript-based language feedback and speech assessment. The MVP3 Beta target is the student journey: account access, topic selection, recording/session workflow, analysis, and progress review.
 
-The repository contains React/Vite deployment references, a Node.js/Express backend, PostgreSQL integration, Azure AI Speech code, and Gemini feedback code. The reported production login flow returns to Login after briefly showing Main Page. AI feedback issue #13 was closed in GitHub on 2026-12-05; closure is not, by itself, evidence that the production acceptance test has passed. TC-10 still requires execution/retest evidence.
+The repository contains React/Vite deployment references, a Node.js/Express backend, PostgreSQL integration, Azure AI Speech code, and Gemini feedback code. The initial production login run returned to Login after briefly showing Main Page. On 2026-12-05, the user reported that a subsequent retest confirmed the application and login flow now work correctly; TC-04 is recorded as PASS (user-reported retest). AI feedback issue #13 is closed in GitHub, but TC-10 still requires production retest evidence.
 
 ## 2. Actors and release scope
 
@@ -29,7 +29,7 @@ The repository contains React/Vite deployment references, a Node.js/Express back
 | ID | Requirement | Priority | Status | Evidence / gap |
 |---|---|---|---|---|
 | US-01 | Student registration | Must | Partial | TC-01 reported PASS; invalid/duplicate and email verification cases remain untested. |
-| US-02 | Secure login and persistent session | Must | Partial | HTTP-only JWT cookie and /api/auth/me exist in source. TC-04 failed in the reported production run. |
+| US-02 | Secure login and persistent session | Must | Partial | HTTP-only JWT cookie and /api/auth/me exist in source. TC-04 PASS on user-reported retest; TC-16 session refresh remains NOT RUN. |
 | US-03 | Microphone setup and test | Should | Not verified | No current production acceptance evidence. |
 | US-04 | Browse/select speaking topics | Must | Partial | Topic API routes exist; production test remains NOT RUN. |
 | US-05 | Record and submit audio | Must | Partial | Session/analysis code exists; production recording/submission test remains NOT RUN. |
@@ -90,4 +90,4 @@ The Beta is not release-approved until:
 5. Production backend URL, environment configuration, API documentation, and README setup instructions are confirmed.
 6. A reviewed Beta tag and release notes are published only after the gate is met.
 
-**Current assessment (2026-12-05):** The available QA record shows TC-01 PASS, TC-04 FAIL, and 14 NOT RUN. Issue #13 is closed in GitHub but its production retest is not evidenced in the QA log. The Beta is **not QA-approved**.
+**Current assessment (2026-12-05):** The available QA record shows TC-01 PASS, TC-04 PASS (user-reported retest), and 14 NOT RUN. Issue #12 was closed following the user's confirmation that login works; technical fix evidence should be linked. Issue #13 is closed in GitHub but its production retest is not evidenced in the QA log. The Beta is **not yet fully QA-approved**.
