@@ -8,18 +8,18 @@
 **Testing Phase:** MVP3 — Beta Testing  
 **Last updated:** 2026-12-05
 
-## 1. Test Execution Rules
+## 1. Test execution rules
 
-Execute every scenario on the deployed production application. Record the actual result and evidence before assigning a final status.
+Run each scenario on the deployed production application. Record the actual result and evidence before assigning a final status.
 
 - **PASS** — Actual result matches the expected result.
 - **FAIL** — Actual result does not match the expected result.
-- **BLOCKED** — A dependency or defect prevents the test from being completed.
+- **BLOCKED** — A dependency or defect prevents execution.
 - **NOT RUN** — The scenario has not been executed.
 
-## 2. Test Cases
+## 2. Test cases
 
-| ID | Feature | Test Scenario | Expected Result | Status |
+| ID | Feature | Test scenario | Expected result | Status |
 |---|---|---|---|---|
 | TC-01 | Registration | Register using valid information | Account is created successfully | PASS |
 | TC-02 | Registration | Register using invalid email format | Validation error is displayed | NOT RUN |
@@ -28,33 +28,35 @@ Execute every scenario on the deployed production application. Record the actual
 | TC-05 | Login | Login using an incorrect password | Login is rejected with an error message | NOT RUN |
 | TC-06 | Authentication | Open a protected page without authentication | Unauthorized access is prevented | NOT RUN |
 | TC-07 | Topics | Open the practice topic catalog | Available topics are displayed | NOT RUN |
-| TC-08 | Audio Recording | Record and submit a valid audio response | Recording is submitted successfully | NOT RUN |
-| TC-09 | Audio Recording | Submit empty or unsupported audio | Application handles the invalid submission safely | NOT RUN |
-| TC-10 | AI Feedback | Submit a recording and receive grammar and vocabulary feedback | AI feedback is displayed correctly | NOT RUN |
-| TC-11 | AI Error Handling | Simulate or encounter an AI service failure | A clear error is displayed; application does not crash | NOT RUN |
+| TC-08 | Audio recording | Record and submit a valid audio response | Recording is submitted successfully | NOT RUN |
+| TC-09 | Audio recording | Submit empty or unsupported audio | Application handles invalid submission safely | NOT RUN |
+| TC-10 | AI feedback | Submit a recording and receive grammar/vocabulary feedback | AI feedback is displayed correctly | NOT RUN — issue #13 closed in GitHub; production retest not evidenced |
+| TC-11 | AI error handling | Encounter an AI service failure | Clear error is displayed; application does not crash | NOT RUN |
 | TC-12 | Pronunciation | Submit audio and view pronunciation results | Pronunciation assessment is displayed when available | NOT RUN |
-| TC-13 | Pronunciation | Handle missing pronunciation results | Application displays a safe message instead of invalid data | NOT RUN |
+| TC-13 | Pronunciation | Handle missing pronunciation results | Safe message is displayed instead of invalid data | NOT RUN |
 | TC-14 | Progress | Open the progress page | Available user progress data is displayed | NOT RUN |
-| TC-15 | Data Persistence | Complete a practice session and revisit the session or progress page | Saved data remains available after navigation or refresh | NOT RUN |
-| TC-16 | Session | Refresh the page while authenticated | Authentication state behaves according to the implemented session flow | NOT RUN |
+| TC-15 | Data persistence | Complete a practice session and revisit it | Saved data remains available after navigation/refresh | NOT RUN |
+| TC-16 | Session | Refresh the page while authenticated | Authentication state behaves according to implemented session flow | NOT RUN |
 
-## 3. Execution Log
+## 3. Execution log
 
-| Date | Tester | Test ID | Actual Result | Status | Evidence |
+| Date | Tester | Test ID | Actual result | Status | Evidence |
 |---|---|---|---|---|---|
-| 2026-12-05 | Assel | TC-01 | A new account was registered successfully on the production application | PASS | User-reported execution in the MVP3 QA session |
-| 2026-12-05 | Assel | TC-04 | After Login, Main Page appeared briefly and the application returned to the Login page | FAIL | User-reported execution in the MVP3 QA session; browser Console/Network evidence still to be collected |
+| 2026-12-05 | Assel | TC-01 | A new account was registered successfully on production | PASS | Tester-reported execution; screenshot with personal data hidden may be attached |
+| 2026-12-05 | Assel | TC-04 | After Login, Main Page appeared briefly and the application returned to Login | FAIL | Tester-reported execution; browser Console/Network evidence not yet captured |
 
-For the TC-04 failure, the exact cause is not yet confirmed. Possible areas to investigate include session cookie handling, CORS/credentials, protected-route checks, and frontend redirect logic. Do not treat these as a confirmed root cause until logs are inspected.
+For TC-04, the root cause is **not confirmed**. Investigate login response, subsequent protected API status, cookie storage/sending, CORS credentials, and frontend auth-state/redirect logic. These are investigation hypotheses, not established causes.
 
-## 4. Known Defects
+## 4. Defect register
 
-| Issue | Description | Severity | Related Test | Status |
+| Issue | Description | Severity | Related test | GitHub state / QA state |
 |---|---|---|---|---|
-| #13 | AI feedback is not displayed after audio submission | Major | TC-10 | Open |
-| To be filed | Login flow returns to Login after Main Page briefly appears | Major — proposed, pending triage | TC-04 | Observed; investigation required |
+| [#12 — Login redirects back to Login](https://github.com/Qwerty-team/SpeaKen/issues/12) | Main Page appears briefly after login, then Login is shown again | Major (provisional) | TC-04, TC-16 | Open; root cause and fix not verified |
+| [#13 — AI feedback not displayed](https://github.com/Qwerty-team/SpeaKen/issues/13) | Reported missing AI feedback after audio submission | Major (original triage) | TC-10 | Closed in GitHub on 2026-12-05; production retest evidence not recorded |
 
-## 5. Test Summary
+A GitHub issue being closed is a workflow state, not proof that the production acceptance criterion passes. Retest and attach evidence before changing TC-10 to PASS.
+
+## 5. Test summary
 
 | Status | Count |
 |---|---:|
@@ -64,17 +66,17 @@ For the TC-04 failure, the exact cause is not yet confirmed. Possible areas to i
 | NOT RUN | 14 |
 | **Total** | **16** |
 
-**Execution progress:** 2 / 16 (12.5%)
+**Execution progress:** 2 / 16 (12.5%).
 
-## 6. Conclusion and Next Actions
+## 6. Conclusion and next actions
 
-Registration has passed in the reported production test. The Login-to-Main-Page flow has failed and is a release-blocking issue for the main student journey until investigated and retested. The root cause has not yet been established.
+Registration passed in the reported production test. The login-to-Main-Page flow failed and blocks acceptance of the main student journey until fixed and retested. The exact cause has not been established.
 
-Next actions:
-1. Capture browser Console errors and Network details for the login request and the subsequent protected API request. Never attach passwords, tokens, or cookie values.
-2. Investigate the frontend authentication state, backend session response, cookie attributes, and CORS configuration.
-3. Fix the confirmed cause and retest TC-04 and TC-16.
-4. Investigate existing Major issue #13 and execute TC-08, TC-10, and TC-12.
-5. Continue the remaining production test cases and attach dated evidence.
+1. Reproduce issue #12 and capture sanitized Console/Network evidence (no passwords, tokens, or cookie values).
+2. Diagnose and fix the confirmed cause; retest TC-04 and TC-16.
+3. Retest TC-10 after issue #13 closure and record actual feedback output.
+4. Execute TC-08 and TC-12 to verify recording, AI analysis, and pronunciation results.
+5. Run the remaining tests and attach dated evidence.
+6. Review all Critical/Major defects before Beta release approval.
 
-The Beta must not be described as fully QA-approved while TC-04 and other critical-path checks remain unresolved.
+Do not describe the Beta as QA-approved while TC-04 fails and the remaining critical-path tests are unverified.
