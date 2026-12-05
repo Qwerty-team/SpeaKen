@@ -1,6 +1,6 @@
 # SpeaKen
 
-SpeaKen is an AI-assisted English speaking practice platform. It is intended to help learners practise speaking and review feedback on their performance.
+SpeaKen is an AI-assisted English speaking practice platform intended to help learners practise speaking and review feedback on their performance.
 
 ## Team QWERTY
 
@@ -11,64 +11,64 @@ SpeaKen is an AI-assisted English speaking practice platform. It is intended to 
 | Alsu | Database |
 | Dilnaz | Backend |
 
-## Technology Stack
+## Technology stack
 
 - Frontend: React and Vite
 - Backend: Node.js and Express
 - Database: PostgreSQL
-- Speech and language services: Azure AI Speech and Gemini (where configured)
+- Speech and language services: Azure AI Speech and Gemini (when configured)
 
 ## Production
 
 - Frontend: https://speakken.netlify.app/
+- Backend API base URL: Not confirmed in this repository review. Do not guess or publish an unverified URL.
 
-The production backend URL and API documentation should be added here after the team confirms the current deployed endpoint. Do not publish secrets or private environment values.
+## Repository structure and local setup
 
-## Repository Structure
-
-The repository currently contains backend/server files and project documentation at the root and under `docs/`. The frontend source is not present in the repository root listing reviewed for the MVP3 documentation update; confirm its actual repository or deployment source before documenting frontend installation commands.
-
-## Local Setup
+The repository root contains backend/server files and project documentation. The frontend source location is not confirmed in the root tree reviewed for MVP3; ask the frontend owner for its canonical repository/path before documenting frontend install commands.
 
 ### Prerequisites
 
-- Node.js (use the version specified by the project, if an `.nvmrc` or `package.json` engines field is provided)
-- npm
+- Node.js and npm (use the version specified by the backend package metadata)
 - PostgreSQL
 
-### Backend
+### Backend setup
 
 1. Clone the repository:
    ```bash
    git clone https://github.com/Qwerty-team/SpeaKen.git
    cd SpeaKen
    ```
-2. Install dependencies in the directory containing the backend `package.json`:
-   ```bash
-   npm install
-   ```
-3. Create a local `.env` file based on `.env.example`.
-4. Set the required PostgreSQL connection values and service credentials locally. Never commit `.env`.
-5. Start the backend using the script defined in that package's `package.json` (for example, `npm start` if that script exists).
+2. Open the directory containing the backend `package.json`.
+3. Install dependencies with `npm install`.
+4. Create a local `.env` based on [`.env.example`](.env.example).
+5. Configure PostgreSQL, JWT, Azure Speech, and Gemini values locally. Never commit `.env` or expose secrets.
+6. Start the backend using the script defined in that package's `package.json`.
 
 ### Frontend
 
-The frontend source location and its exact setup commands must be confirmed by the team. The deployed frontend is available at the Production URL above.
+The canonical frontend source location and exact installation commands must be confirmed by the frontend owner. The deployed frontend is available at the Production URL above.
 
-## Documentation
+## Project documentation
 
-- [Project Charter Status](docs/CHARTER.md)
+- [Project Charter and MVP status](docs/CHARTER.md)
+- [Software Requirements Specification](SRS.md)
 - [Deployment Guide](docs/DEPLOY.md)
-- [Architecture](docs/architecture.md)
+- [Architecture overview](docs/architecture.md)
 - [Database ERD](docs/ERD.md)
-- [Production Beta Test Cases](docs/qa/test-cases.md)
+- [API source reference](docs/API.md)
+- [Production Beta test cases](docs/qa/test-cases.md)
+- [MVP3 QA report](docs/qa/qa-report-mvp3.md)
+- [Defect severity policy](docs/qa/defect-severity.md)
+- [Architecture Decision Records](docs/adr/)
+- [MVP3 defense plan](docs/MVP3-DEFENSE.md)
 
-## Quality and Known Limitations
+## Quality and release status
 
-Production QA is in progress. As of 2026-12-05, registration passed in the reported test, while the Login-to-Main-Page flow failed and requires investigation. GitHub issue #13 tracks the reported AI-feedback display defect. See the QA test cases for the current execution log and status.
+MVP3 production QA is in progress. The latest recorded run has TC-01 PASS, TC-04 FAIL, and 14 cases NOT RUN. Issue #12 tracks the login redirect defect and remains open. Issue #13 (AI feedback display) is closed in GitHub, but the production retest for TC-10 is not yet evidenced.
 
-Do not interpret a feature as complete merely because it is listed in the SRS. Completion requires implementation and test evidence.
+The Beta is not QA-approved. Do not interpret source-code presence or GitHub issue closure as proof that a production acceptance criterion passes. See the QA report and test-case log for the evidence-based status.
 
-## Beta Release
+## Beta release
 
-A Beta release tag and release notes should be published only after the release candidate, open Major/Critical issues, and QA evidence have been reviewed. The current QA status is not a final approval for release.
+Publish a Beta tag and release notes only after the release gate in [SRS.md](SRS.md) has been reviewed and accepted by the project team.
