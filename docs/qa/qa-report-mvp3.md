@@ -7,12 +7,12 @@
 
 ## Executive summary
 
-Production QA remains in progress. The available execution log contains two executed tests out of sixteen.
+Production QA remains in progress. The available execution log contains two executed tests out of sixteen. The user subsequently confirmed that the application is now working correctly; TC-04 has therefore been updated to PASS based on that reported retest.
 
 | Status | Count |
 |---|---:|
-| PASS | 1 |
-| FAIL | 1 |
+| PASS | 2 |
+| FAIL | 0 |
 | BLOCKED | 0 |
 | NOT RUN | 14 |
 | **Total** | **16** |
@@ -23,11 +23,9 @@ Production QA remains in progress. The available execution log contains two exec
 
 A new account was registered successfully in the production application. Evidence is currently the tester's execution report. Attach a screenshot with personal information hidden when available.
 
-### TC-04 — Login and redirect: FAIL
+### TC-04 — Login and redirect: PASS (user-reported retest)
 
-After valid login credentials were submitted, the Main Page appeared briefly and the application returned to Login. The exact root cause is unknown. Browser Console and Network evidence have not yet been captured.
-
-Investigate the login response and subsequent protected API status, cookie storage/sending, CORS credentials, and frontend authentication state. These are hypotheses only; do not state a root cause until evidence confirms it.
+The initial run showed the Main Page briefly and then returned to Login. On a later retest, the user confirmed that the application now works correctly and the login flow succeeds. TC-04 is updated to PASS based on this confirmation. The technical root cause and exact code change have not been independently verified; attach a sanitized screenshot/video or test log if available.
 
 ## Defect status
 
@@ -38,7 +36,7 @@ Never include passwords, JWTs, cookie values, or API secrets in screenshots/logs
 
 ## Release assessment
 
-The frontend is deployed, but the reported login journey fails and the majority of production tests have not been executed. The Beta is **not QA-approved**.
+The user reports that the login flow now works. However, 14 of 16 test cases remain NOT RUN, so the Beta is **not yet fully QA-approved** based on the current documented test evidence.
 
 ## Next actions
 
