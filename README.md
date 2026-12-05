@@ -65,7 +65,7 @@ The canonical frontend source location and exact installation commands must be c
 
 ## Quality and release status
 
-MVP3 production QA is in progress. The latest recorded run has TC-01 PASS, TC-04 FAIL, and 14 cases NOT RUN. Issue #12 tracks the login redirect defect and remains open. Issue #13 (AI feedback display) is closed in GitHub, but the production retest for TC-10 is not yet evidenced.
+MVP3 production QA is in progress. The latest recorded status has TC-01 PASS, TC-04 PASS (user-reported retest), and 14 cases NOT RUN. Issue #12 was closed after the user confirmed the login flow now works; link the fix commit and sanitized evidence for auditability. Issue #13 (AI feedback display) is closed in GitHub, but the production retest for TC-10 is not yet evidenced.
 
 The Beta is not QA-approved. Do not interpret source-code presence or GitHub issue closure as proof that a production acceptance criterion passes. See the QA report and test-case log for the evidence-based status.
 
