@@ -19,9 +19,24 @@ SpeaKen is an AI-assisted English speaking practice platform intended to help le
 - Speech and language services: Azure AI Speech and Gemini (when configured)
 
 ## Production
+The frontend is in the `client/` folder (React + Vite).
 
-- Frontend: https://speakken.netlify.app/
-- Backend API base URL: Not confirmed in this repository review. Do not guess or publish an unverified URL.
+```bash
+cd client
+npm install
+npm run dev    # http://localhost:5173
+```
+- Backend API: https://speaken.onrender.com (the frontend calls it through the Netlify proxy `/api/*`)
+
+## Screenshots
+
+| Login | Practice setup |
+|---|---|
+| ![Login](docs/login.png) | ![Practice setup](docs/practice.png) |
+| **Study phase** | **Progress** |
+| ![Study phase](docs/study-phase.png) | ![Progress](docs/progress.png) |
+| **Vocabulary** | **Profile** |
+| ![Vocabulary](docs/vocabulary.png) | ![Profile](docs/profile.png) |
 
 ## Repository structure and local setup
 
