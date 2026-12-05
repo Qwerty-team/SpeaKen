@@ -19,13 +19,8 @@ SpeaKen is an AI-assisted English speaking practice platform intended to help le
 - Speech and language services: Azure AI Speech and Gemini (when configured)
 
 ## Production
-The frontend is in the `client/` folder (React + Vite).
 
-```bash
-cd client
-npm install
-npm run dev    # http://localhost:5173
-```
+- Frontend: https://speakken.netlify.app/
 - Backend API: https://speaken.onrender.com (the frontend calls it through the Netlify proxy `/api/*`)
 
 ## Screenshots
@@ -40,30 +35,38 @@ npm run dev    # http://localhost:5173
 
 ## Repository structure and local setup
 
-The repository root contains backend/server files and project documentation. The frontend source location is not confirmed in the root tree reviewed for MVP3; ask the frontend owner for its canonical repository/path before documenting frontend install commands.
+- `server/` — backend (Node.js, Express)
+- `client/` — frontend (React, Vite)
+- `db/` — PostgreSQL schema and seed data
+- `docs/` — project documentation
 
 ### Prerequisites
 
-- Node.js and npm (use the version specified by the backend package metadata)
+- Node.js 18+ and npm
 - PostgreSQL
 
 ### Backend setup
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Qwerty-team/SpeaKen.git
-   cd SpeaKen
-   ```
-2. Open the directory containing the backend `package.json`.
-3. Install dependencies with `npm install`.
-4. Create a local `.env` based on [`.env.example`](.env.example).
-5. Configure PostgreSQL, JWT, Azure Speech, and Gemini values locally. Never commit `.env` or expose secrets.
-6. Start the backend using the script defined in that package's `package.json`.
+```bash
+git clone https://github.com/Qwerty-team/SpeaKen.git
+cd SpeaKen
+cp .env.example server/.env   # fill in PostgreSQL, JWT, Azure Speech and Gemini values
+cd server
+npm install
+npm start                     # http://localhost:3000
+```
+
+Never commit `.env` or expose secrets.
 
 ### Frontend
 
-The canonical frontend source location and exact installation commands must be confirmed by the frontend owner. The deployed frontend is available at the Production URL above.
+```bash
+cd client
+npm install
+npm run dev                   # http://localhost:5173
+```
 
+For a production build: `VITE_API_URL= npm run build`. The `client/public/_redirects` file proxies `/api/*` to the backend.
 ## Project documentation
 
 - [Project Charter and MVP status](docs/CHARTER.md)
