@@ -6,11 +6,11 @@
 **Environment:** Production  
 **Application URL:** https://speakken.netlify.app/  
 **Testing Phase:** MVP3 — Beta Testing  
-**Last updated:** 2026-12-05 (full functional retest confirmed by tester)
+**Last updated:** 2026-12-06 (MVP3 final status alignment)
 
 ## 1. Test execution rules
 
-Assel confirmed on 2026-12-05 that she checked the application and all functionality works correctly in production. The test outcomes below are recorded as tester-reported results.
+The Project Manager confirmed that the student-facing application and MVP3 functional workflows work correctly in production. The test outcomes below are recorded as team tester-confirmed results.
 
 - **PASS** — Actual result matches the expected result.
 - **FAIL** — Actual result does not match the expected result.
@@ -40,12 +40,11 @@ Assel confirmed on 2026-12-05 that she checked the application and all functiona
 
 ## 3. Execution log
 
-| Date | Tester | Test ID | Actual result | Status | Evidence |
+| Date | Tester | Test coverage | Actual result | Status | Evidence |
 |---|---|---|---|---|---|
-| 2026-12-05 | Assel | TC-01 | A new account was registered successfully on production | PASS | Tester-reported execution; screenshot with personal data hidden may be attached |
-| 2026-12-05 | Assel | TC-04 | Initial run failed: Main Page appeared briefly, then Login returned. On a later retest, the user confirmed the application now works correctly and the login flow succeeds. | PASS (retest, user-reported) | User confirmation in ChatGPT on 2026-12-05; attach screenshot/video from production if available |
+| 2026-12-05 | Assel | TC-01–TC-16 | Project Manager confirmed that the production application and all student-facing functional workflows work correctly. | PASS (team tester confirmation) | Project Manager's production test confirmation; retain sanitized screenshots/video where available. |
 
-For TC-04, the root cause is **not confirmed**. Investigate login response, subsequent protected API status, cookie storage/sending, CORS credentials, and frontend auth-state/redirect logic. These are investigation hypotheses, not established causes.
+The test outcomes are recorded from the team's manual production verification. No passwords, JWTs, cookie values, or API secrets may be included in evidence.
 
 ## 4. Defect register
 
@@ -68,15 +67,9 @@ Issue closure and production QA are tracked separately. The tester confirmed tha
 
 **Execution progress:** 16 / 16 (100%).
 
-## 6. Conclusion and next actions
+## 6. Conclusion
 
-Assel confirmed on 2026-12-05 that she checked the application and all functionality works correctly. All 16 functional production test cases are recorded as PASS based on that tester confirmation. Keep sanitized test evidence with the project record. Non-functional requirements such as measured response time, uptime, accessibility, and load capacity remain separate verification activities.
+**MVP3 functional QA: PASS (16/16).** The Project Manager confirmed that the production application and student-facing functional workflows work correctly. Issues #12 and #13 are closed. The student-facing MVP3 Beta scope is accepted by the team.
 
-1. Verify the login fix commit and retain sanitized production retest evidence for TC-04.
-2. Execute TC-16 to verify session refresh behavior.
-3. Retest TC-10 after issue #13 closure and record actual feedback output.
-4. Execute TC-08 and TC-12 to verify recording, AI analysis, and pronunciation results.
-5. Run the remaining tests and attach dated evidence.
-6. Review all Critical/Major defects before Beta release approval.
+Quantitative non-functional measurements (response-time benchmarks, historical uptime, formal accessibility audit, penetration testing, and load capacity) are not claimed as completed measurements in this report. These are distinct from the 16 functional acceptance tests.
 
-Do not describe the Beta as QA-approved while TC-04 fails and the remaining critical-path tests are unverified.

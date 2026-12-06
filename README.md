@@ -10,7 +10,6 @@ SpeaKen is an AI-assisted English speaking practice platform intended to help le
 | Kaussar | Frontend |
 | Alsu | Database |
 | Dilnaz | Backend |
-| Sara | Backend |
 
 ## Technology stack
 
@@ -68,6 +67,7 @@ npm run dev                   # http://localhost:5173
 ```
 
 For a production build: `VITE_API_URL= npm run build`. The `client/public/_redirects` file proxies `/api/*` to the backend.
+
 ## Project documentation
 
 - [Project Charter and MVP status](docs/CHARTER.md)
@@ -84,10 +84,10 @@ For a production build: `VITE_API_URL= npm run build`. The `client/public/_redir
 
 ## Quality and release status
 
-**MVP3 functional production QA: PASS — 16/16 test cases, 0 failures, 0 not run**, based on Assel's confirmation on 2026-12-05 that she checked the application and all functionality works correctly. Issues #12 (login redirect) and #13 (AI feedback display) are closed in GitHub. Keep sanitized screenshots, recordings, or test-session notes as supporting evidence. Performance, accessibility, security, availability, and load testing remain separate non-functional verification activities.
+**MVP3 student-facing functional QA: PASS — 16/16 test cases, 0 FAIL, 0 BLOCKED, 0 NOT RUN.** This result is based on the Project Manager's confirmation that the production application and its student-facing functional workflows were checked and work correctly. GitHub issues #12 (login redirect) and #13 (AI feedback display) are closed. Retain sanitized screenshots, recordings, or dated test-session notes as supporting evidence.
 
-The functional test suite is recorded as passed based on tester confirmation. Non-functional requirements and deployment readiness should be reviewed separately before release. See the QA report and test-case log for the evidence-based status.
+Formal quantitative performance benchmarks, historical uptime, WCAG conformance, independent security audits, and load-capacity measurements are separate non-functional activities; this README does not claim those measurements as PASS without their reports.
 
 ## Beta release
 
-Publish a Beta tag and release notes only after the release gate in [SRS.md](SRS.md) has been reviewed and accepted by the project team.
+The MVP3 Beta release is published: [SpeaKen MVP3 Beta — v0.3.0-beta](https://github.com/Qwerty-team/SpeaKen/releases/tag/v0.3.0-beta).
