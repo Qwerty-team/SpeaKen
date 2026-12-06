@@ -21,6 +21,7 @@ The system focuses on:
 | Kaussar Kadyrbay | Frontend Developer |
 | Alsu Sharafiyeva | Database Developer |
 | Dilnaz Asylbek | Backend Developer |
+| Aliona Joel | Backend Developer |
 
 ## 3. Technologies Used
 
