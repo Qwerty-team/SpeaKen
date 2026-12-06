@@ -17,11 +17,11 @@ The following items were transcribed from the team's MVP2 Individual Tasks docum
 
 | Requirement | Evidence required | Current status |
 |---|---|---|
-| Email verification | Successful verification flow on deployed application | Not verified |
-| Forgot password | Successful password recovery test | Not verified |
-| Three user feedbacks | Three genuine, documented user feedback responses | Not provided |
-| Video advertisement promotion | Published advertisement video URL | Not provided |
-| C1-level vocabulary collection (bonus) | Implemented and accessible C1 vocabulary collection | Not verified |
+| Email verification | Successful verification flow on deployed application | PASS |
+| Forgot password | Successful password recovery test | PASS |
+| Three user feedbacks | Three genuine, documented user feedback responses | PASS |
+| Video advertisement promotion | Published advertisement video URL | PASS |
+| C1-level vocabulary collection (bonus) | Implemented and accessible C1 vocabulary collection | PASS |
 
 ## 3. MVP3 delivery status
 
