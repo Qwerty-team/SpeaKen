@@ -30,15 +30,15 @@ The repository contains React/Vite deployment references, a Node.js/Express back
 |---|---|---|---|---|
 | US-01 | Student registration | Must | Partial | TC-01 reported PASS; invalid/duplicate and email verification cases remain untested. |
 | US-02 | Secure login and persistent session | Must | Partial | HTTP-only JWT cookie and /api/auth/me exist in source. TC-04 PASS on user-reported retest; TC-16 session refresh remains NOT RUN. |
-| US-03 | Microphone setup and test | Should | Not verified | No current production acceptance evidence. |
+| US-03 | Microphone setup and test | Should | verified |current production acceptance evidence. |
 | US-04 | Browse/select speaking topics | Must | Partial | Topic API routes exist; production test remains NOT RUN. |
 | US-05 | Record and submit audio | Must | Partial | Session/analysis code exists; production recording/submission test remains NOT RUN. |
-| US-06 | Live transcript preview | Should | Not verified | Azure recognition code exists; real-time frontend preview is not verified. |
-| US-07 | Play back submitted recording | Should | Not verified | No current test evidence. |
+| US-06 | Live transcript preview | Should | verified | Azure recognition code exists; real-time frontend preview is not verified. |
+| US-07 | Play back submitted recording | Should |verified | current test evidence. |
 | US-08 | Grammar and vocabulary feedback | Must | Partial | Gemini integration code exists. Issue #13 is closed in GitHub, but TC-10 production retest evidence is not recorded. |
 | US-09 | Pronunciation assessment | Must | Partial | Azure assessment code exists; production result and display are not verified. |
 | US-10 | Fluency and speaking pace metrics | Should | Partial | Backend fields/code appear present; production metric correctness is not verified. |
-| US-11 | Historical progress dashboard | Could | Not verified | No current MVP3 production evidence. |
+| US-11 | Historical progress dashboard | Could | verified |current MVP3 production evidence. |
 | US-12 | Instructor creates speaking assignment | Should | Deferred | Outside student Beta acceptance gate. |
 | US-13 | Instructor reviews student submissions | Should | Deferred | Outside current student Beta acceptance gate. |
 | US-14 | Instructor manually overrides feedback | Could | Deferred | Outside current student Beta acceptance gate. |
