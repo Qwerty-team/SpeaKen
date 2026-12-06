@@ -33,6 +33,13 @@ SpeaKen is an AI-assisted English speaking practice platform intended to help le
 | **Vocabulary** | **Profile** |
 | ![Vocabulary](docs/vocabulary.png) | ![Profile](docs/profile.png) |
 
+### AI feedback examples (100-point & IELTS)
+| 100-point scale (1) | 100-point scale (2) |
+|---|---|
+| ![AI feedback 100-point 1](docs/feedback1.png) | ![AI feedback 100-point 2](docs/feedback2.png) |
+| **100-point scale (3)** | **IELTS scale & detailed feedback** |
+| ![AI feedback 100-point 3](docs/feedback3.png) | ![AI feedback IELTS detailed](docs/feedback4.png) |
+
 ## Repository structure and local setup
 
 - `server/` — backend (Node.js, Express)
