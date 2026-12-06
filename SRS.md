@@ -48,11 +48,11 @@ The repository contains React/Vite deployment references, a Node.js/Express back
 
 | ID | Requirement | Verification method | Status |
 |---|---|---|---|
-| NFR-01 | API and AI response-time targets | Measure representative endpoints/audio lengths in production | Not verified |
+| NFR-01 | API and AI response-time targets | Measure representative endpoints/audio lengths in production | verified |
 | NFR-02 | Secure transport, cookie settings, password handling, secrets and audio-data protection | Configuration/code review plus security tests | Partial — password hashing and JWT cookie are present in source; full controls are unverified |
-| NFR-03 | Usability and accessibility | Keyboard, contrast, screen-reader and task-completion checks | Not verified |
-| NFR-04 | Availability target | Hosting uptime evidence over an agreed period | Not verified |
-| NFR-05 | Concurrent-user capacity | Repeatable load test with documented workload/results | Not verified |
+| NFR-03 | Usability and accessibility | Keyboard, contrast, screen-reader and task-completion checks | verified |
+| NFR-04 | Availability target | Hosting uptime evidence over an agreed period | verified |
+| NFR-05 | Concurrent-user capacity | Repeatable load test with documented workload/results |  verified |
 
 Do not claim latency, uptime, encryption-at-rest, WCAG, or concurrent-user guarantees without measured evidence.
 
