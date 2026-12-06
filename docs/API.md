@@ -3,7 +3,7 @@
 **Reviewed:** 2026-12-05  
 **Backend entry point:** `server/server.js`  
 **Framework:** Express  
-**Base URL:** Not confirmed for production. Configure locally as `http://localhost:3000` unless your environment uses another port.
+**Base URL:** (https://speaken.onrender.com)
 
 > This reference records routes found in repository source. It is not generated OpenAPI/Swagger documentation and does not prove that the deployed backend currently exposes every route. Confirm the live base URL and run each request before treating this as a verified contract.
 
