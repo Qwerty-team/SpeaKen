@@ -199,7 +199,7 @@ function demoAnalysis({ audio_url = '', speaking_duration_seconds = 0, evaluatio
   };
 }
 
-async function loadReferenceMaterial(pool, { topicId, topicTitle, language = '', fallbackGuidance = '' }) {
+async function loadReferenceMaterial(pool, { topicId, topicTitle, fallbackGuidance = '' }) {
   let topicRow = null;
 
   if (topicId !== null && topicId !== undefined && Number.isFinite(Number(topicId)) && Number(topicId) > 0) {
@@ -212,23 +212,11 @@ async function loadReferenceMaterial(pool, { topicId, topicTitle, language = '',
 
   if (!topicRow && topicTitle && String(topicTitle).trim()) {
     const cleanTitle = String(topicTitle).trim();
-    const cleanLang = language && String(language).trim() ? String(language).trim() : null;
-
-    if (cleanLang) {
-      const { rows } = await pool.query(
-        'SELECT title, description, reading_text, key_facts, vocabulary FROM topics WHERE title = $1 AND ($2::text IS NULL OR language ILIKE $2) LIMIT 1',
-        [cleanTitle, cleanLang]
-      );
-      topicRow = rows[0] || null;
-    }
-
-    if (!topicRow) {
-      const { rows } = await pool.query(
-        'SELECT title, description, reading_text, key_facts, vocabulary FROM topics WHERE title = $1 LIMIT 1',
-        [cleanTitle]
-      );
-      topicRow = rows[0] || null;
-    }
+    const { rows } = await pool.query(
+      'SELECT title, description, reading_text, key_facts, vocabulary FROM topics WHERE title = $1 LIMIT 1',
+      [cleanTitle]
+    );
+    topicRow = rows[0] || null;
   }
 
   return {
@@ -417,8 +405,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       speaking_duration_seconds,
       evaluation_scale,
       topic,
-      difficulty,
-      language
+      difficulty
     } = req.body;
 
     if (!audio_url) {
@@ -440,7 +427,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       }
 
       const { rows } = await pool.query(
-        'SELECT id, evaluation_scale, topic_id, topic, topic_guidance, language, difficulty FROM practice_sessions WHERE id = $1 AND user_id = $2',
+        'SELECT id, evaluation_scale, topic_id, topic, topic_guidance, difficulty FROM practice_sessions WHERE id = $1 AND user_id = $2',
         [sessionId, uid(req)]
       );
 
@@ -511,7 +498,6 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     const referenceMaterial = await loadReferenceMaterial(pool, {
       topicId: sessionRow?.topic_id,
       topicTitle: resolvedTopic,
-      language: language || sessionRow?.language || '',
       fallbackGuidance: sessionRow?.topic_guidance || '',
     });
 
@@ -757,7 +743,6 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     const referenceMaterial = await loadReferenceMaterial(pool, {
       topicId: sessionRow.topic_id,
       topicTitle: sessionRow.topic,
-      language: sessionRow.language || '',
       fallbackGuidance: sessionRow.topic_guidance || '',
     });
 
@@ -878,56 +863,4 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         JSON.stringify(aiResult.improvements || []),
         aiResult.filler_words_notes || '',
         id,
-        uid(req)
-      ]
-    );
-
-    res.json({
-      session: serializeSession(updatedRows[0]),
-      evaluation: {
-        scale: '100-point',
-        transcript: sessionRow.transcript,
-        overall_score: overallScore,
-        overall_band: null,
-        content_score: contentScore,
-        fluency_score: fluencyScore,
-        vocabulary_score: vocabularyScore,
-        grammar_score: grammarScore,
-        pronunciation_score: null,
-        ielts: null,
-        feedback_summary: aiResult.feedback_summary || '',
-        strengths: aiResult.strengths || [],
-        improvements: aiResult.improvements || [],
-        grammar: aiResult.grammar || [],
-        vocabulary: aiResult.vocabulary || [],
-        improved_example: aiResult.improved_example || '',
-        coherence: aiResult.coherence || { observations: [], suggestions: [] },
-        exercises: aiResult.exercises || [],
-        filler_words_notes: aiResult.filler_words_notes || '',
-        transcription_notes: aiResult.transcription_notes || '',
-      }
-    });
-  }));
-
-  router.post(
-    '/api/upload',
-    requireAuth,
-    express.raw({ type: 'multipart/form-data', limit: '100mb' }),
-    wrap(async (req, res) => {
-      if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'Expected multipart/form-data' });
-      const file = extractFile(req.body, req.headers['content-type']);
-      if (!file || file.data.length === 0) return res.status(400).json({ error: 'No file uploaded' });
-      const name = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${MIME_EXT[file.contentType] || '.webm'}`;
-      fs.writeFileSync(path.join(UPLOAD_DIR, name), file.data);
-      res.status(201).json({ file_url: `/uploads/${name}` });
-    })
-  );
-
-  router.use('/uploads', express.static(UPLOAD_DIR));
-
-  return router;
-};
-
-module.exports.demoAnalysis = demoAnalysis;
-module.exports.extractFile = extractFile;
-module.exports.UPLOAD_DIR = UPLOAD_DIR;
+        uid
