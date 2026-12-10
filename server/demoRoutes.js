@@ -863,4 +863,56 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         JSON.stringify(aiResult.improvements || []),
         aiResult.filler_words_notes || '',
         id,
-        uid
+        uid(req)
+      ]
+    );
+
+    res.json({
+      session: serializeSession(updatedRows[0]),
+      evaluation: {
+        scale: '100-point',
+        transcript: sessionRow.transcript,
+        overall_score: overallScore,
+        overall_band: null,
+        content_score: contentScore,
+        fluency_score: fluencyScore,
+        vocabulary_score: vocabularyScore,
+        grammar_score: grammarScore,
+        pronunciation_score: null,
+        ielts: null,
+        feedback_summary: aiResult.feedback_summary || '',
+        strengths: aiResult.strengths || [],
+        improvements: aiResult.improvements || [],
+        grammar: aiResult.grammar || [],
+        vocabulary: aiResult.vocabulary || [],
+        improved_example: aiResult.improved_example || '',
+        coherence: aiResult.coherence || { observations: [], suggestions: [] },
+        exercises: aiResult.exercises || [],
+        filler_words_notes: aiResult.filler_words_notes || '',
+        transcription_notes: aiResult.transcription_notes || '',
+      }
+    });
+  }));
+
+  router.post(
+    '/api/upload',
+    requireAuth,
+    express.raw({ type: 'multipart/form-data', limit: '100mb' }),
+    wrap(async (req, res) => {
+      if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'Expected multipart/form-data' });
+      const file = extractFile(req.body, req.headers['content-type']);
+      if (!file || file.data.length === 0) return res.status(400).json({ error: 'No file uploaded' });
+      const name = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${MIME_EXT[file.contentType] || '.webm'}`;
+      fs.writeFileSync(path.join(UPLOAD_DIR, name), file.data);
+      res.status(201).json({ file_url: `/uploads/${name}` });
+    })
+  );
+
+  router.use('/uploads', express.static(UPLOAD_DIR));
+
+  return router;
+};
+
+module.exports.demoAnalysis = demoAnalysis;
+module.exports.extractFile = extractFile;
+module.exports.UPLOAD_DIR = UPLOAD_DIR;
