@@ -199,6 +199,47 @@ function demoAnalysis({ audio_url = '', speaking_duration_seconds = 0, evaluatio
   };
 }
 
+async function loadReferenceMaterial(pool, { topicId, topicTitle, language = '', fallbackGuidance = '' }) {
+  let topicRow = null;
+
+  if (topicId !== null && topicId !== undefined && Number.isFinite(Number(topicId)) && Number(topicId) > 0) {
+    const { rows } = await pool.query(
+      'SELECT title, description, reading_text, key_facts, vocabulary FROM topics WHERE id = $1',
+      [Number(topicId)]
+    );
+    topicRow = rows[0] || null;
+  }
+
+  if (!topicRow && topicTitle && String(topicTitle).trim()) {
+    const cleanTitle = String(topicTitle).trim();
+    const cleanLang = language && String(language).trim() ? String(language).trim() : null;
+
+    if (cleanLang) {
+      const { rows } = await pool.query(
+        'SELECT title, description, reading_text, key_facts, vocabulary FROM topics WHERE title = $1 AND ($2::text IS NULL OR language ILIKE $2) LIMIT 1',
+        [cleanTitle, cleanLang]
+      );
+      topicRow = rows[0] || null;
+    }
+
+    if (!topicRow) {
+      const { rows } = await pool.query(
+        'SELECT title, description, reading_text, key_facts, vocabulary FROM topics WHERE title = $1 LIMIT 1',
+        [cleanTitle]
+      );
+      topicRow = rows[0] || null;
+    }
+  }
+
+  return {
+    topic: topicRow?.title || topicTitle || 'General speaking practice',
+    description: topicRow?.description || fallbackGuidance || '',
+    readingText: topicRow?.reading_text || '',
+    keyFacts: Array.isArray(topicRow?.key_facts) ? topicRow.key_facts : [],
+    vocabulary: Array.isArray(topicRow?.vocabulary) ? topicRow.vocabulary : [],
+  };
+}
+
 module.exports = function demoRoutes({ pool, requireAuth }) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -376,7 +417,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       speaking_duration_seconds,
       evaluation_scale,
       topic,
-      difficulty
+      difficulty,
+      language
     } = req.body;
 
     if (!audio_url) {
@@ -386,7 +428,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     }
 
     let sessionId = null;
-    let sessionScale = null;
+    let sessionRow = null;
 
     if (session_id !== undefined && session_id !== null) {
       sessionId = Number(session_id);
@@ -398,7 +440,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       }
 
       const { rows } = await pool.query(
-        'SELECT id, evaluation_scale FROM practice_sessions WHERE id = $1 AND user_id = $2',
+        'SELECT id, evaluation_scale, topic_id, topic, topic_guidance, language, difficulty FROM practice_sessions WHERE id = $1 AND user_id = $2',
         [sessionId, uid(req)]
       );
 
@@ -408,10 +450,10 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         });
       }
 
-      sessionScale = rows[0].evaluation_scale;
+      sessionRow = rows[0];
     }
 
-    const scale = normalizeScale(evaluation_scale || sessionScale);
+    const scale = normalizeScale(evaluation_scale || sessionRow?.evaluation_scale);
 
     const fileName = path.basename(audio_url);
     const filePath = path.join(UPLOAD_DIR, fileName);
@@ -462,16 +504,25 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       ? Math.max(0, Math.min(100, Number(azureResult.averages.pronunciationScore)))
       : clampedFluency100;
 
-    // STEP 3: Analyze transcript using Gemini.
+    // STEP 3: Analyze transcript using Gemini with reference study material from DB.
     let aiResult;
+    const resolvedTopic = topic || sessionRow?.topic || 'General speaking practice';
+    const resolvedLevel = difficulty || sessionRow?.difficulty || 'intermediate';
+    const referenceMaterial = await loadReferenceMaterial(pool, {
+      topicId: sessionRow?.topic_id,
+      topicTitle: resolvedTopic,
+      language: language || sessionRow?.language || '',
+      fallbackGuidance: sessionRow?.topic_guidance || '',
+    });
 
     try {
       aiResult = await generateFeedback({
-        question: topic || 'General speaking practice',
-        level: difficulty || 'intermediate',
+        question: resolvedTopic,
+        level: resolvedLevel,
         transcript,
         azureAssessment: azureResult.averages,
-        evaluationMode: scale
+        evaluationMode: scale,
+        referenceMaterial,
       });
     } catch (err) {
       console.error('Gemini analysis error, using fallback summary:', err.message);
@@ -703,6 +754,12 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     }
 
     const scale = normalizeScale(req.body?.evaluation_scale || sessionRow.evaluation_scale);
+    const referenceMaterial = await loadReferenceMaterial(pool, {
+      topicId: sessionRow.topic_id,
+      topicTitle: sessionRow.topic,
+      language: sessionRow.language || '',
+      fallbackGuidance: sessionRow.topic_guidance || '',
+    });
 
     const aiResult = await generateFeedback({
       question: sessionRow.topic || 'General speaking practice',
@@ -713,7 +770,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
           ? Math.min(100, Math.round(((Number(sessionRow.fluency_score) || 6) / 9) * 100))
           : Math.min(100, Math.round((Number(sessionRow.fluency_score) || 0) * 4))
       },
-      evaluationMode: scale
+      evaluationMode: scale,
+      referenceMaterial,
     });
 
     if (scale === 'ielts') {
