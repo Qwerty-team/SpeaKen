@@ -1,7 +1,10 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Mic, BookOpen, History as HistoryIcon, Settings as SettingsIcon, User as UserIcon } from "lucide-react";
+import {
+  Mic, BookOpen, ClipboardList, History as HistoryIcon, Settings as SettingsIcon, ShieldCheck, User as UserIcon,
+} from "lucide-react";
 import StreakCounter from "@/components/practice/StreakCounter";
+import { useAuth } from "@/context/Auth";
 
 const pill =
   "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition hover:border-primary/40";
@@ -16,6 +19,8 @@ function navClass(base, active) {
 
 export default function TopNav() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  const role = user?.role;
   const isActive = (path) => (path === "/" ? pathname === "/" : pathname.startsWith(path));
 
   return (
@@ -40,6 +45,16 @@ export default function TopNav() {
           <Link to="/history" className={navClass(pill, isActive("/history"))}>
             <HistoryIcon className="h-4 w-4" /> Progress
           </Link>
+          {role === "INSTRUCTOR" && (
+            <Link to="/instructor" className={navClass(pill, isActive("/instructor"))}>
+              <ClipboardList className="h-4 w-4" /> Class
+            </Link>
+          )}
+          {role === "SYSTEM_ADMINISTRATOR" && (
+            <Link to="/admin" className={navClass(pill, isActive("/admin"))}>
+              <ShieldCheck className="h-4 w-4" /> Admin
+            </Link>
+          )}
           <Link to="/profile" title="Profile" className={navClass(iconPill, isActive("/profile"))}>
             <UserIcon className="h-4 w-4" />
           </Link>

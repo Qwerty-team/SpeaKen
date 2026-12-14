@@ -12,6 +12,8 @@ import History from "@/pages/History";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import Vocabulary from "@/pages/Vocabulary";
+import InstructorDashboard from "@/pages/InstructorDashboard";
+import AdminDashboard from "@/pages/AdminDashboard";
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -28,6 +30,32 @@ function RequireAuth({ children }) {
   if (!user) {
     const returnTo = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
+  }
+
+  return children;
+}
+
+// Only lets users with one of the given roles in. Everyone else goes back to the home page.
+// This only hides pages in the browser — the server must check the role too (requireRole).
+function RequireRole({ roles, children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-border border-t-primary" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    const returnTo = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
+  }
+
+  if (!roles.includes(user.role)) {
+    return <Navigate to="/" replace />;
   }
 
   return children;
@@ -86,6 +114,23 @@ export default function App() {
                 }
               />
             ))}
+            {/* Design mockups on test data (US-12–US-15 are deferred). Only staff roles can open them. */}
+            <Route
+              path="/instructor"
+              element={
+                <RequireRole roles={["INSTRUCTOR", "SYSTEM_ADMINISTRATOR"]}>
+                  <InstructorDashboard />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <RequireRole roles={["SYSTEM_ADMINISTRATOR"]}>
+                  <AdminDashboard />
+                </RequireRole>
+              }
+            />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AuthProvider>
