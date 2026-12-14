@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import SubNav from "@/components/SubNav";
 import ProgressStats from "@/components/profile/ProgressStats";
 import VocabularyProgress from "@/components/profile/VocabularyProgress";
+import JoinClass from "@/components/profile/JoinClass";
 import Achievements from "@/components/profile/Achievements";
 import RecentActivity from "@/components/profile/RecentActivity";
 import ProfileSettings from "@/components/profile/ProfileSettings";
@@ -121,6 +122,7 @@ export default function Profile() {
           </div>
         </section>
 
+        <JoinClass />
         <ProgressStats stats={stats} />
         <VocabularyProgress />
         <Achievements stats={stats} />
