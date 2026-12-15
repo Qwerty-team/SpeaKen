@@ -292,7 +292,7 @@ ${jsonSchemaBlock}
               temperature: 0.25,
             },
           }),
-          20000,
+          12000,
           model
         );
 
@@ -319,7 +319,7 @@ ${jsonSchemaBlock}
           break;
         }
 
-        const delay = 1000 + Math.floor(Math.random() * 250);
+        const delay = 350 + Math.floor(Math.random() * 200);
         console.log(
           `Gemini temporary issue on ${model} (${status || 'timeout'}). Retry 1/1 in ${delay}ms`
         );
@@ -351,33 +351,49 @@ ${jsonSchemaBlock}
   const coherenceObj =
     raw.coherence && typeof raw.coherence === 'object' ? raw.coherence : {};
 
+  const feedbackSummary =
+    typeof raw.feedback_summary === 'string' && raw.feedback_summary.trim()
+      ? raw.feedback_summary.trim()
+      : 'AI evaluation completed.';
+
+  const strengths = normalizeStringArray(raw.strengths);
+  const improvements = normalizeStringArray(raw.improvements);
+  const grammar = normalizeObjectArray(raw.grammar);
+  const vocabulary = normalizeObjectArray(raw.vocabulary);
+  const improvedExample =
+    typeof raw.improved_example === 'string' && raw.improved_example.trim()
+      ? raw.improved_example.trim()
+      : '';
+  const coherence = {
+    observations: normalizeStringArray(coherenceObj.observations),
+    suggestions: normalizeStringArray(coherenceObj.suggestions),
+  };
+  const fillerWordsNotes =
+    typeof raw.filler_words_notes === 'string' && raw.filler_words_notes.trim()
+      ? raw.filler_words_notes.trim()
+      : 'No specific filler word notes provided.';
+  const transcriptionNotes =
+    typeof raw.transcription_notes === 'string' && raw.transcription_notes.trim()
+      ? raw.transcription_notes.trim()
+      : 'No notable transcription artifacts detected.';
+
   const basePayload = {
     scale: mode,
     evaluation_mode: mode,
-    feedback_summary:
-      typeof raw.feedback_summary === 'string' && raw.feedback_summary.trim()
-        ? raw.feedback_summary.trim()
-        : 'AI evaluation completed.',
-    strengths: normalizeStringArray(raw.strengths),
-    improvements: normalizeStringArray(raw.improvements),
-    grammar: normalizeObjectArray(raw.grammar),
-    vocabulary: normalizeObjectArray(raw.vocabulary),
-    improved_example:
-      typeof raw.improved_example === 'string' && raw.improved_example.trim()
-        ? raw.improved_example.trim()
-        : '',
-    coherence: {
-      observations: normalizeStringArray(coherenceObj.observations),
-      suggestions: normalizeStringArray(coherenceObj.suggestions),
-    },
-    filler_words_notes:
-      typeof raw.filler_words_notes === 'string' && raw.filler_words_notes.trim()
-        ? raw.filler_words_notes.trim()
-        : 'No specific filler word notes provided.',
-    transcription_notes:
-      typeof raw.transcription_notes === 'string' && raw.transcription_notes.trim()
-        ? raw.transcription_notes.trim()
-        : 'No notable transcription artifacts detected.',
+    feedback_summary: feedbackSummary,
+    // Удобные алиасы на случай, если новый интерфейс читает короткие имена полей
+    summary: feedbackSummary,
+    strengths,
+    improvements,
+    recommendations: improvements,
+    grammar,
+    grammar_fixes: grammar,
+    vocabulary,
+    vocabulary_suggestions: vocabulary,
+    improved_example: improvedExample,
+    coherence,
+    filler_words_notes: fillerWordsNotes,
+    transcription_notes: transcriptionNotes,
   };
 
   if (mode === 'ielts') {
