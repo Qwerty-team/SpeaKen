@@ -200,6 +200,7 @@ export default function Home() {
         strengths: evalData.strengths,
         improvements: evalData.improvements,
         filler_words_notes: evalData.filler_words_notes,
+        words_per_minute: evalData.words_per_minute ?? null,
       });
 
       setStage("results");

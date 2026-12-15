@@ -5,6 +5,7 @@ const crypto = require('crypto');
 
 const { analyzePronunciation } = require('./azureSpeech'); // Укажите правильный путь к папке с сервисами, если он отличается
 const { generateFeedback } = require('./geminiFeedback');
+const { speakingPace } = require('./speechPace');
 
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 
@@ -16,7 +17,7 @@ const TEXT_FIELDS = [
 const NUMBER_FIELDS = [
   'topic_id', 'research_duration_seconds', 'speaking_time_limit', 'speaking_duration_seconds',
   'overall_score', 'overall_band', 'content_score', 'fluency_score', 'grammar_score',
-  'vocabulary_score', 'pronunciation_score',
+  'vocabulary_score', 'pronunciation_score', 'words_per_minute',
 ];
 const JSON_FIELDS = ['strengths', 'improvements'];
 const NUMERIC_OUT = [
@@ -226,6 +227,11 @@ async function loadReferenceMaterial(pool, { topicId, topicTitle, fallbackGuidan
     keyFacts: Array.isArray(topicRow?.key_facts) ? topicRow.key_facts : [],
     vocabulary: Array.isArray(topicRow?.vocabulary) ? topicRow.vocabulary : [],
   };
+}
+
+// A recording belongs to the user whose id is in its name: u<id>-<time>-<random>.webm
+function recordingOwner(name) {
+  return /^u([^-]+)-/.exec(name)?.[1] || null;
 }
 
 module.exports = function demoRoutes({ pool, requireAuth }) {
@@ -444,8 +450,9 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
 
     const fileName = path.basename(audio_url);
     const filePath = path.join(UPLOAD_DIR, fileName);
+    const fileOwner = recordingOwner(fileName);
 
-    if (!fs.existsSync(filePath)) {
+    if ((fileOwner && fileOwner !== String(uid(req))) || !fs.existsSync(filePath)) {
       return res.status(404).json({
         error: 'Audio file not found'
       });
@@ -537,6 +544,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     const durationSec = Number.isFinite(Number(speaking_duration_seconds))
       ? Number(speaking_duration_seconds)
       : null;
+    const pace = speakingPace(transcript, durationSec);
+    const paceData = { words_per_minute: pace?.words_per_minute ?? null, pace: pace?.pace ?? null };
 
     let responseData;
 
@@ -601,6 +610,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         filler_words_notes: aiResult.filler_words_notes || '',
         transcription_notes: aiResult.transcription_notes || '',
         speaking_duration_seconds: durationSec,
+        ...paceData,
       };
 
       if (sessionId !== null) {
@@ -621,6 +631,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
              improvements = $10,
              filler_words_notes = $11,
              speaking_duration_seconds = $12,
+             words_per_minute = $15,
              evaluation_scale = 'ielts',
              status = 'completed',
              updated_at = CURRENT_TIMESTAMP
@@ -639,7 +650,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
             responseData.filler_words_notes,
             durationSec,
             sessionId,
-            uid(req)
+            uid(req),
+            paceData.words_per_minute
           ]
         );
       }
@@ -660,6 +672,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         vocabulary_score: vocabularyScore,
         grammar_score: grammarScore,
         pronunciation_score: null,
+        // Azure score 0-100, shown next to the four criteria; it is not part of the total.
+        pronunciation_percent: Number.isFinite(azureResult.averages?.pronunciationScore) ? Math.round(clampedPron100) : null,
         ielts: null,
         feedback_summary: aiResult.feedback_summary || '',
         strengths: aiResult.strengths || [],
@@ -672,6 +686,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         filler_words_notes: aiResult.filler_words_notes || '',
         transcription_notes: aiResult.transcription_notes || '',
         speaking_duration_seconds: durationSec,
+        ...paceData,
       };
 
       if (sessionId !== null) {
@@ -691,6 +706,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
              improvements = $10,
              filler_words_notes = $11,
              speaking_duration_seconds = $12,
+             words_per_minute = $15,
              evaluation_scale = '100-point',
              status = 'completed',
              updated_at = CURRENT_TIMESTAMP
@@ -709,7 +725,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
             responseData.filler_words_notes,
             durationSec,
             sessionId,
-            uid(req)
+            uid(req),
+            paceData.words_per_minute
           ]
         );
       }
@@ -902,13 +919,41 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'Expected multipart/form-data' });
       const file = extractFile(req.body, req.headers['content-type']);
       if (!file || file.data.length === 0) return res.status(400).json({ error: 'No file uploaded' });
-      const name = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${MIME_EXT[file.contentType] || '.webm'}`;
+      const name = `u${uid(req)}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${MIME_EXT[file.contentType] || '.webm'}`;
       fs.writeFileSync(path.join(UPLOAD_DIR, name), file.data);
       res.status(201).json({ file_url: `/uploads/${name}` });
     })
   );
 
-  router.use('/uploads', express.static(UPLOAD_DIR));
+  // A recording is private: only its author and the instructor who received it can open it.
+  router.get('/uploads/:name', requireAuth, wrap(async (req, res) => {
+    const name = path.basename(req.params.name);
+    const url = `/uploads/${name}`;
+    const owner = recordingOwner(name);
+    let allowed = owner === String(uid(req));
+
+    if (!allowed) {
+      const { rows } = await pool.query(
+        `SELECT p.user_id FROM practice_sessions p
+          WHERE p.recording_url = $1
+            AND ($2::text IS NULL OR p.user_id::text = $2)
+            AND (p.user_id = $3 OR EXISTS (
+                  SELECT 1 FROM assignment_submissions s
+                    JOIN assignments a ON a.id = s.assignment_id
+                    JOIN classes c ON c.id = a.class_id
+                   WHERE s.session_id = p.id AND (c.instructor_id = $3 OR $4::boolean)))
+          LIMIT 1`,
+        [url, owner, uid(req), req.user.role === 'SYSTEM_ADMINISTRATOR']
+      );
+      allowed = rows.length > 0;
+    }
+    // The same answer for "no access" and "no file", so nobody can guess which files exist.
+    if (!allowed || !fs.existsSync(path.join(UPLOAD_DIR, name))) {
+      return res.status(404).json({ error: 'Recording not found' });
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.sendFile(name, { root: UPLOAD_DIR });
+  }));
 
   return router;
 };

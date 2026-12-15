@@ -76,9 +76,15 @@ Routes are registered by `server/demoRoutes.js`.
 
 | Method | Path | Authentication | Purpose |
 |---|---|---|---|
-| GET | `/api/v1/reports/export-csv` | Authenticated | Export a user-level evaluation CSV |
+| GET | `/api/v1/reports/export-csv` | Authenticated | Export the current user's own results as CSV |
+| GET | `/api/classes/:id/export` | Instructor of the class or administrator | Export the results of the whole class as CSV |
 
-This endpoint is not evidence of the deferred instructor class-analytics export requirement.
+## Recordings
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| POST | `/api/upload` | Authenticated | Upload a recording |
+| GET | `/uploads/:name` | Author, or the instructor who received the submission | Play a recording |
 
 ## Standard response and error handling
 

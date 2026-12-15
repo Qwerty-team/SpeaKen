@@ -14,6 +14,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { OAuth2Client } = require('google-auth-library');
+const { toCsv } = require('./csv');
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -47,7 +48,8 @@ app.use(express.json());
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  // A database on the same computer works without SSL.
+  ssl: /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || '') ? false : { rejectUnauthorized: false },
 });
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -870,26 +872,29 @@ app.get('/api/v1/topics/:id', async (req, res) => {
 app.use(require('./demoRoutes')({ pool, requireAuth }));
 app.use(require('./classroom')({ pool, requireAuth }));
 
+// The student's own results as a CSV file. The instructor's export is GET /api/classes/:id/export.
 app.get('/api/v1/reports/export-csv', requireAuth, async (req, res) => {
   try {
-    const userId = req.user.id;
-    const result = await pool.query(
-      `SELECT session_id, grammar_score, vocabulary_score, pronunciation_score, overall_score, created_at 
-       FROM session_evaluations 
-       WHERE user_id = $1 
-       ORDER BY created_at DESC`,
-      [userId]
+    const { rows } = await pool.query(
+      `SELECT session_date, topic, evaluation_scale, overall_score, overall_band, fluency_score,
+              vocabulary_score, grammar_score, pronunciation_score, words_per_minute
+       FROM practice_sessions
+       WHERE user_id = $1 AND status = 'completed'
+       ORDER BY session_date DESC`,
+      [req.user.id]
     );
 
-    let csv = 'Session ID,Grammar,Vocabulary,Pronunciation,Overall,Date\n';
-    for (const row of result.rows) {
-      csv += `${row.session_id},${row.grammar_score},${row.vocabulary_score},${row.pronunciation_score},${row.overall_score || 0},${row.created_at}\n`;
-    }
+    const csv = toCsv(
+      ['Date', 'Topic', 'Scale', 'Overall', 'Fluency', 'Vocabulary', 'Grammar', 'Pronunciation', 'Words per minute'],
+      rows.map((r) => [
+        r.session_date, r.topic, r.evaluation_scale, r.evaluation_scale === 'ielts' ? r.overall_band : r.overall_score,
+        r.fluency_score, r.vocabulary_score, r.grammar_score, r.pronunciation_score, r.words_per_minute,
+      ])
+    );
 
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename=speaken-report.csv');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="speaken-report.csv"');
     return res.status(200).send(csv);
-
   } catch (err) {
     console.error('EXPORT CSV ERROR:', err.message);
     return res.status(500).json({ error: 'Internal Server Error' });

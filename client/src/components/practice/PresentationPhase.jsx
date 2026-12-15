@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Video, Square, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { audioConstraints } from "@/lib/micLevel";
 
 function formatTime(totalSeconds) {
   const m = Math.floor(totalSeconds / 60);
@@ -40,7 +41,7 @@ export default function PresentationPhase({ session, onComplete, analyzing, onRe
 
     (async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: audioConstraints() });
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;

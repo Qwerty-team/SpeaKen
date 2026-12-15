@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft, CalendarDays, Check, ClipboardList, Clock, Copy, Lock, MessageSquare, Pencil, Plus, RefreshCw,
+  ArrowLeft, CalendarDays, Check, ClipboardList, Clock, Copy, Download, Lock, MessageSquare, Pencil, Plus, RefreshCw,
   LockOpen, Sparkles, Trash2, UserRound, Users, X,
 } from "lucide-react";
 import TopNav from "@/components/TopNav";
@@ -222,6 +222,7 @@ function SubmissionReview({ submissionId, onBack, onSaved }) {
             <h2 className="font-heading text-xl font-semibold text-foreground">{sub.email}</h2>
             <p className="mt-1 text-sm text-stone-500">
               Submitted {formatDate(sub.submitted_at, true)} {sub.late && <StatusBadge status="late" />} · spoke {formatSeconds(sub.speaking_seconds)}
+              {sub.words_per_minute ? ` · ${sub.words_per_minute} words per minute` : ""}
             </p>
           </div>
           <div className="text-right">
@@ -715,7 +716,14 @@ function ClassHeader({ cls, onUpdated, onDeleted }) {
         </div>
       </div>
       <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => api.classroom.exportClass(cls.id, cls.name).catch((e) => setError(e.message))}
+        >
+          <Download className="h-4 w-4" /> Export results (CSV)
+        </Button>
         <ConfirmButton
           onConfirm={() => api.classroom.deleteClass(cls.id).then(onDeleted).catch((e) => setError(e.message))}
           confirmText="Delete class, its assignments and submissions?"

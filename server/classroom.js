@@ -7,6 +7,7 @@
 
 const express = require('express');
 const crypto = require('crypto');
+const { toCsv } = require('./csv');
 
 const ROLES = { STUDENT: 'STUDENT', INSTRUCTOR: 'INSTRUCTOR', ADMIN: 'SYSTEM_ADMINISTRATOR' };
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -62,6 +63,7 @@ function migrationSteps(userIdType, sessionIdType) {
     ['assignment_submissions.teacher_comment', `ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS teacher_comment TEXT`],
     ['assignment_submissions.reviewed_at', `ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP`],
     ['users.display_name', `ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(100)`],
+    ['practice_sessions.words_per_minute', `ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS words_per_minute INTEGER`],
     ['index classes', `CREATE INDEX IF NOT EXISTS idx_classes_instructor ON classes(instructor_id)`],
     ['index class_members', `CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id)`],
     ['index assignments', `CREATE INDEX IF NOT EXISTS idx_assignments_class ON assignments(class_id)`],
@@ -325,6 +327,36 @@ module.exports = function classroomRoutes({ pool, requireAuth }) {
     res.status(204).end();
   }));
 
+  // Results of the whole class as a CSV file: one row for each student and assignment.
+  router.get('/api/classes/:id/export', ...staff, wrap(async (req, res) => {
+    const cls = await ownedClass(req, req.params.id);
+    if (!cls) return res.status(404).json({ error: 'Class not found' });
+    const { rows } = await pool.query(
+      `SELECT u.email, u.display_name, a.title, a.due_date, a.evaluation_scale,
+              s.id AS submission_id, s.submitted_at, s.teacher_score, s.teacher_comment, s.reviewed_at,
+              p.overall_score, p.overall_band, p.speaking_duration_seconds, p.words_per_minute
+         FROM class_members m
+         JOIN users u ON u.id = m.student_id
+         LEFT JOIN assignments a ON a.class_id = m.class_id
+         LEFT JOIN assignment_submissions s ON s.assignment_id = a.id AND s.student_id = u.id
+         LEFT JOIN practice_sessions p ON p.id = s.session_id
+        WHERE m.class_id = $1
+        ORDER BY u.email, a.created_at`,
+      [cls.id]
+    );
+    const csv = toCsv(
+      ['Student', 'E-mail', 'Assignment', 'Status', 'Submitted', 'Seconds', 'Words per minute', 'Scale', 'AI score', 'Teacher score', 'Comment'],
+      rows.map((r) => [
+        r.display_name, r.email, r.title, r.title ? submissionStatus(r, r.due_date) : null, r.submitted_at,
+        num(r.speaking_duration_seconds), num(r.words_per_minute), r.evaluation_scale, scoreOf(r),
+        num(r.teacher_score), r.teacher_comment,
+      ])
+    );
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="speaken-class-${cls.id}.csv"`);
+    res.send(csv);
+  }));
+
   /* ======================= Instructor: assignments ======================= */
 
   const assignmentOut = (a) => ({
@@ -480,7 +512,7 @@ module.exports = function classroomRoutes({ pool, requireAuth }) {
       `SELECT s.*, a.title, a.prompt_text, a.due_date, a.evaluation_scale, a.max_duration_seconds,
               c.name AS class_name, u.email,
               p.recording_url, p.transcript, p.feedback_summary, p.strengths, p.improvements,
-              p.speaking_duration_seconds, p.overall_score, p.overall_band, p.content_score,
+              p.speaking_duration_seconds, p.words_per_minute, p.overall_score, p.overall_band, p.content_score,
               p.fluency_score, p.grammar_score, p.vocabulary_score, p.pronunciation_score
          FROM assignment_submissions s
          JOIN assignments a ON a.id = s.assignment_id
@@ -509,6 +541,7 @@ module.exports = function classroomRoutes({ pool, requireAuth }) {
     strengths: Array.isArray(s.strengths) ? s.strengths : [],
     improvements: Array.isArray(s.improvements) ? s.improvements : [],
     speaking_seconds: num(s.speaking_duration_seconds),
+    words_per_minute: num(s.words_per_minute),
     ai_score: scoreOf(s),
     scores: {
       content: num(s.content_score), fluency: num(s.fluency_score), grammar: num(s.grammar_score),

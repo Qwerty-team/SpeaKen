@@ -1,32 +1,19 @@
-# SpeaKen — Entity Relationship Documentation
+# SpeaKen entity relationships
 
-## 1. Overview
+```mermaid
+erDiagram
+  users ||--o{ practice_sessions : records
+  topics |o--o{ practice_sessions : "is used in"
+  users ||--o{ user_known_words : learns
+  users ||--o{ password_reset_tokens : resets
+  users ||--o{ email_verification_tokens : confirms
+  users ||--o{ classes : teaches
+  classes ||--o{ class_members : has
+  users ||--o{ class_members : joins
+  classes ||--o{ assignments : receives
+  assignments ||--o{ assignment_submissions : collects
+  users ||--o{ assignment_submissions : submits
+  practice_sessions |o--o{ assignment_submissions : "is handed in as"
+```
 
-The SpeaKen database uses PostgreSQL to store user accounts, speaking topics, practice sessions, recordings, and assignments.
-
-## 2. Main Entities
-
-| Entity | Purpose |
-|---|---|
-| users | Stores user account information |
-| topics | Stores speaking practice topics |
-| practice_sessions | Stores speaking session information and analysis results |
-| audio_recordings | Stores audio recording information |
-| assignments | Stores instructor assignments |
-| assignment_submissions | Stores student submissions |
-
-## 3. Relationships
-
-- One user can have multiple practice sessions.
-- One topic can be used in multiple practice sessions.
-- A practice session can have an associated audio recording.
-- One instructor can create multiple assignments.
-- One assignment can have multiple submissions.
-
-## 4. Database Verification
-
-The database structure should match the actual PostgreSQL schema, including table names, primary keys, foreign keys, and relationships.
-
-## 5. Final Status
-
-ERD documentation prepared for database review.
+The columns are defined in [`db/schema.sql`](../db/schema.sql).

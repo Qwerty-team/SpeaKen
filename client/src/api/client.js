@@ -81,6 +81,21 @@ function authChanged() {
   }
 }
 
+async function download(path, fileName) {
+  const res = await fetch(`${BASE_URL}${path}`, { credentials: "include" });
+  if (!res.ok) throw new Error("Could not export the results. Please try again.");
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
 export const api = {
   topics: {
   async list() {
@@ -237,6 +252,8 @@ export const api = {
     updateClass: (id, data) => request(`/api/classes/${id}`, { method: "PATCH", body: data }),
     deleteClass: (id) => request(`/api/classes/${id}`, { method: "DELETE" }),
     newCode: (id) => request(`/api/classes/${id}/code`, { method: "POST" }),
+    exportClass: (id, name) =>
+      download(`/api/classes/${id}/export`, `${name.replace(/[^\p{L}\p{N}]+/gu, "-")}-results.csv`),
     students: (classId) => request(`/api/classes/${classId}/students`),
     removeStudent: (classId, studentId) =>
       request(`/api/classes/${classId}/students/${studentId}`, { method: "DELETE" }),

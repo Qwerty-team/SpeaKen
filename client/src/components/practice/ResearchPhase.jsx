@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BookOpen, RotateCcw, Lightbulb, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import MicrophoneTest from "@/components/practice/MicrophoneTest";
 
 function formatTime(totalSeconds) {
   const m = Math.floor(totalSeconds / 60);
@@ -114,6 +115,8 @@ export default function ResearchPhase({ session, onStart, onNewTopic, newTopicLa
           </div>
         )}
       </div>
+
+      <MicrophoneTest />
 
       <p className="mt-5 text-center text-sm text-stone-500">
         Use the next {formatTime(remaining)} to read and study the material above. When the timer
