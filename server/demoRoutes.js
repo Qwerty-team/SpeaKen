@@ -405,6 +405,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
   }));
 
   router.post('/api/functions/analyzePresentation', requireAuth, wrap(async (req, res) => {
+    const startedAt = Date.now();
     const {
       audio_url,
       session_id,
@@ -423,7 +424,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     let sessionId = null;
     let sessionRow = null;
 
-    if (session_id !== undefined && session_id !== null) {
+    if (session_id !== undefined && session_id !== null && session_id !== '') {
       sessionId = Number(session_id);
 
       if (!Number.isSafeInteger(sessionId) || sessionId <= 0) {
@@ -447,6 +448,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     }
 
     const scale = normalizeScale(evaluation_scale || sessionRow?.evaluation_scale);
+    const resolvedTopic = topic || sessionRow?.topic || 'General speaking practice';
+    const resolvedLevel = difficulty || sessionRow?.difficulty || 'intermediate';
 
     const fileName = path.basename(audio_url);
     const filePath = path.join(UPLOAD_DIR, fileName);
@@ -462,6 +465,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
 
     // STEP 1: Speech recognition and pronunciation assessment.
     let azureResult;
+    const azureStart = Date.now();
 
     try {
       azureResult = await analyzePronunciation(audioBuffer);
@@ -474,6 +478,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       });
     }
 
+    console.log(`Azure recognition finished in ${Date.now() - azureStart}ms`);
+
     const transcript = azureResult.transcript;
 
     if (!transcript || !transcript.trim()) {
@@ -482,7 +488,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       });
     }
 
-    // STEP 2: Check Azure fluency assessment.
+    // STEP 2: Check Azure fluency assessment & persist Azure transcript/metrics immediately.
     const azureFluency = azureResult.averages?.fluencyScore;
 
     if (!Number.isFinite(azureFluency)) {
@@ -498,10 +504,74 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       ? Math.max(0, Math.min(100, Number(azureResult.averages.pronunciationScore)))
       : clampedFluency100;
 
+    const durationSec = Number.isFinite(Number(speaking_duration_seconds))
+      ? Number(speaking_duration_seconds)
+      : null;
+    const pace = speakingPace(transcript, durationSec);
+    const paceData = { words_per_minute: pace?.words_per_minute ?? null, pace: pace?.pace ?? null };
+
+    const initialFluency = scale === 'ielts'
+      ? roundToHalfBand((clampedFluency100 / 100) * 9)
+      : Math.round(clampedFluency100 / 4);
+    const initialPron = scale === 'ielts'
+      ? roundToHalfBand((clampedPron100 / 100) * 9)
+      : null;
+
+    if (sessionId !== null) {
+      await pool.query(
+        `UPDATE practice_sessions
+         SET
+           recording_url = $1,
+           transcript = $2,
+           fluency_score = $3,
+           pronunciation_score = $4,
+           speaking_duration_seconds = $5,
+           words_per_minute = $6,
+           evaluation_scale = $7,
+           status = 'completed',
+           updated_at = CURRENT_TIMESTAMP
+         WHERE id = $8 AND user_id = $9`,
+        [
+          audio_url,
+          transcript,
+          initialFluency,
+          initialPron,
+          durationSec,
+          paceData.words_per_minute,
+          scale,
+          sessionId,
+          uid(req),
+        ]
+      );
+    } else {
+      const { rows: createdRows } = await pool.query(
+        `INSERT INTO practice_sessions (
+           user_id, topic, topic_guidance, difficulty, evaluation_scale,
+           recording_url, transcript, fluency_score, pronunciation_score,
+           speaking_duration_seconds, words_per_minute, status
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'completed')
+         RETURNING id`,
+        [
+          uid(req),
+          resolvedTopic,
+          sessionRow?.topic_guidance || '',
+          resolvedLevel,
+          scale,
+          audio_url,
+          transcript,
+          initialFluency,
+          initialPron,
+          durationSec,
+          paceData.words_per_minute,
+        ]
+      );
+      sessionId = createdRows[0]?.id ?? null;
+    }
+
     // STEP 3: Analyze transcript using Gemini with reference study material from DB.
     let aiResult;
-    const resolvedTopic = topic || sessionRow?.topic || 'General speaking practice';
-    const resolvedLevel = difficulty || sessionRow?.difficulty || 'intermediate';
+    const geminiStart = Date.now();
     const referenceMaterial = await loadReferenceMaterial(pool, {
       topicId: sessionRow?.topic_id,
       topicTitle: resolvedTopic,
@@ -541,11 +611,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       };
     }
 
-    const durationSec = Number.isFinite(Number(speaking_duration_seconds))
-      ? Number(speaking_duration_seconds)
-      : null;
-    const pace = speakingPace(transcript, durationSec);
-    const paceData = { words_per_minute: pace?.words_per_minute ?? null, pace: pace?.pace ?? null };
+    console.log(`Gemini feedback finished in ${Date.now() - geminiStart}ms (total ${Date.now() - startedAt}ms)`);
 
     let responseData;
 
@@ -589,6 +655,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       };
 
       responseData = {
+        session_id: sessionId ? String(sessionId) : null,
         scale: 'ielts',
         transcript,
         overall_band: overallBand,
@@ -663,6 +730,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       const overallScore = contentScore + fluencyScore + vocabularyScore + grammarScore;
 
       responseData = {
+        session_id: sessionId ? String(sessionId) : null,
         scale: '100-point',
         transcript,
         overall_score: overallScore,
@@ -672,7 +740,6 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         vocabulary_score: vocabularyScore,
         grammar_score: grammarScore,
         pronunciation_score: null,
-        // Azure score 0-100, shown next to the four criteria; it is not part of the total.
         pronunciation_percent: Number.isFinite(azureResult.averages?.pronunciationScore) ? Math.round(clampedPron100) : null,
         ielts: null,
         feedback_summary: aiResult.feedback_summary || '',
