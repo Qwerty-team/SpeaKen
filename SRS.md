@@ -33,7 +33,7 @@ The repository contains React/Vite deployment references, a Node.js/Express back
 | US-03 | Microphone setup and test | Should | Done | Student practice workflow confirmed working in the MVP3 production check. |
 | US-04 | Browse/select speaking topics | Must | Done | TC-07 PASS; topic catalog and selection confirmed. |
 | US-05 | Record and submit audio | Must | Done | TC-08–TC-09 PASS; recording submission and invalid-input handling confirmed. |
-| US-06 | Live transcript preview | Should | Done | Speech practice and transcript-related workflow confirmed working by the tester. |
+| US-06 | Classroom Management and Assignment Tracking | Should | Done | Teachers can create classes and invite students using a unique class link. |
 | US-07 | Vocabulary flashcards for each level | Should | Done | Students can study vocabulary appropriate to each proficiency level using interactive flashcards. |
 | US-08 | Grammar and vocabulary feedback | Must | Done | TC-10–TC-11 PASS; AI feedback and error handling confirmed. |
 | US-09 | Pronunciation assessment | Must | Done | TC-12–TC-13 PASS; pronunciation result and missing-result handling confirmed. |
