@@ -122,7 +122,7 @@ export default function Profile() {
           </div>
         </section>
 
-        <JoinClass />
+        {(!user.role || user.role === "STUDENT") && <JoinClass />}
         <ProgressStats stats={stats} />
         <VocabularyProgress />
         <Achievements stats={stats} />
