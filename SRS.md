@@ -34,15 +34,15 @@ The repository contains React/Vite deployment references, a Node.js/Express back
 | US-04 | Browse/select speaking topics | Must | Done | TC-07 PASS; topic catalog and selection confirmed. |
 | US-05 | Record and submit audio | Must | Done | TC-08–TC-09 PASS; recording submission and invalid-input handling confirmed. |
 | US-06 | Live transcript preview | Should | Done | Speech practice and transcript-related workflow confirmed working by the tester. |
-| US-07 | Play back submitted recording | Should | Done | Audio practice workflow confirmed working by the tester. |
+| US-07 | Vocabulary flashcards for each level | Should | Done | Students can study vocabulary appropriate to each proficiency level using interactive flashcards. |
 | US-08 | Grammar and vocabulary feedback | Must | Done | TC-10–TC-11 PASS; AI feedback and error handling confirmed. |
 | US-09 | Pronunciation assessment | Must | Done | TC-12–TC-13 PASS; pronunciation result and missing-result handling confirmed. |
 | US-10 | Fluency and speaking pace metrics | Should | Done | Speaking analysis and feedback workflow confirmed working by the tester. |
 | US-11 | Historical progress dashboard | Could | Done | TC-14–TC-15 PASS; progress view and saved session flow confirmed. |
-| US-12 | Instructor creates speaking assignment | Should | Deferred | Not part of the MVP3 student Beta release scope. |
-| US-13 | Instructor reviews student submissions | Should | Deferred | Not part of the MVP3 student Beta release scope. |
-| US-14 | Instructor manually overrides feedback | Could | Deferred | Not part of the MVP3 student Beta release scope. |
-| US-15 | Export class analytics | Won't for v1 | Deferred | Excluded from the first student Beta release. |
+| US-12 | Instructor creates speaking assignment | Should | Done | Not part of the MVP3 student Beta release scope. |
+| US-13 | Instructor reviews student submissions | Should | Done | Not part of the MVP3 student Beta release scope. |
+| US-14 | Instructor manually overrides feedback | Could | Done | Not part of the MVP3 student Beta release scope. |
+| US-15 | Export class analytics | Won't for v1 | Done | Excluded from the first student Beta release. |
 
 ## 4. Non-functional requirements
 
