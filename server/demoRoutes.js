@@ -404,7 +404,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     });
   }));
 
-  router.post('/api/functions/analyzePresentation', requireAuth, wrap(async (req, res) => {
+ router.post('/api/functions/analyzePresentation', requireAuth, wrap(async (req, res) => {
     const startedAt = Date.now();
     const {
       audio_url,
@@ -434,7 +434,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       }
 
       const { rows } = await pool.query(
-        'SELECT id, evaluation_scale, topic_id, topic, topic_guidance, difficulty FROM practice_sessions WHERE id = $1 AND user_id = $2',
+        'SELECT * FROM practice_sessions WHERE id = $1 AND user_id = $2',
         [sessionId, uid(req)]
       );
 
@@ -450,6 +450,138 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     const scale = normalizeScale(evaluation_scale || sessionRow?.evaluation_scale);
     const resolvedTopic = topic || sessionRow?.topic || 'General speaking practice';
     const resolvedLevel = difficulty || sessionRow?.difficulty || 'intermediate';
+    const durationSec = Number.isFinite(Number(speaking_duration_seconds))
+      ? Number(speaking_duration_seconds)
+      : (sessionRow?.speaking_duration_seconds ?? null);
+
+    const FALLBACK_SUMMARY_PREFIX =
+      'Speech recognition and fluency assessment completed via Azure. Detailed AI coaching feedback is temporarily unavailable';
+
+    // Ищем уже готовый фидбэк по этому видео (сначала в текущей сессии, затем по audio_url)
+    const { rows: cachedRows } = await pool.query(
+      `SELECT *
+       FROM practice_sessions
+       WHERE user_id = $1
+         AND recording_url = $2
+         AND transcript IS NOT NULL
+         AND BTRIM(transcript) <> ''
+         AND feedback_summary IS NOT NULL
+         AND BTRIM(feedback_summary) <> ''
+       ORDER BY
+         CASE WHEN id = $3 THEN 0 ELSE 1 END,
+         updated_at DESC NULLS LAST,
+         id DESC
+       LIMIT 1`,
+      [uid(req), audio_url, sessionId || -1]
+    );
+
+    const cachedSession = cachedRows[0];
+    const hasCompleteCachedFeedback =
+      cachedSession &&
+      !String(cachedSession.feedback_summary).startsWith(FALLBACK_SUMMARY_PREFIX) &&
+      (
+        cachedSession.overall_score !== null ||
+        cachedSession.overall_band !== null ||
+        cachedSession.content_score !== null
+      );
+
+    if (hasCompleteCachedFeedback) {
+      const pace = speakingPace(cachedSession.transcript, durationSec ?? cachedSession.speaking_duration_seconds);
+      const paceData = {
+        words_per_minute: pace?.words_per_minute ?? cachedSession.words_per_minute ?? null,
+        pace: pace?.pace ?? null,
+      };
+
+      const cachedScale = normalizeScale(cachedSession.evaluation_scale || scale);
+      const parsedStrengths = Array.isArray(cachedSession.strengths)
+        ? cachedSession.strengths
+        : (() => {
+            try { return JSON.parse(cachedSession.strengths || '[]'); } catch { return []; }
+          })();
+      const parsedImprovements = Array.isArray(cachedSession.improvements)
+        ? cachedSession.improvements
+        : (() => {
+            try { return JSON.parse(cachedSession.improvements || '[]'); } catch { return []; }
+          })();
+
+      const targetSessionId = sessionId ?? cachedSession.id;
+
+      if (sessionId !== null && Number(sessionId) !== Number(cachedSession.id)) {
+        await pool.query(
+          `UPDATE practice_sessions
+           SET
+             recording_url = $1,
+             transcript = $2,
+             overall_score = $3,
+             overall_band = $4,
+             content_score = $5,
+             fluency_score = $6,
+             vocabulary_score = $7,
+             grammar_score = $8,
+             pronunciation_score = $9,
+             feedback_summary = $10,
+             strengths = $11,
+             improvements = $12,
+             filler_words_notes = $13,
+             speaking_duration_seconds = $14,
+             words_per_minute = $15,
+             evaluation_scale = $16,
+             status = 'completed',
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = $17 AND user_id = $18`,
+          [
+            audio_url,
+            cachedSession.transcript,
+            cachedSession.overall_score,
+            cachedSession.overall_band,
+            cachedSession.content_score,
+            cachedSession.fluency_score,
+            cachedSession.vocabulary_score,
+            cachedSession.grammar_score,
+            cachedSession.pronunciation_score,
+            cachedSession.feedback_summary,
+            JSON.stringify(parsedStrengths),
+            JSON.stringify(parsedImprovements),
+            cachedSession.filler_words_notes || '',
+            durationSec ?? cachedSession.speaking_duration_seconds,
+            paceData.words_per_minute,
+            cachedScale,
+            sessionId,
+            uid(req),
+          ]
+        );
+      }
+
+      const cachedResponse = {
+        session_id: targetSessionId ? String(targetSessionId) : null,
+        scale: cachedScale,
+        transcript: cachedSession.transcript,
+        overall_score: cachedSession.overall_score !== null ? Number(cachedSession.overall_score) : null,
+        overall_band: cachedSession.overall_band !== null ? Number(cachedSession.overall_band) : null,
+        content_score: cachedSession.content_score !== null ? Number(cachedSession.content_score) : null,
+        fluency_score: cachedSession.fluency_score !== null ? Number(cachedSession.fluency_score) : null,
+        vocabulary_score: cachedSession.vocabulary_score !== null ? Number(cachedSession.vocabulary_score) : null,
+        grammar_score: cachedSession.grammar_score !== null ? Number(cachedSession.grammar_score) : null,
+        pronunciation_score: cachedSession.pronunciation_score !== null ? Number(cachedSession.pronunciation_score) : null,
+        pronunciation_percent: null,
+        ielts: null,
+        feedback_summary: cachedSession.feedback_summary,
+        strengths: parsedStrengths,
+        improvements: parsedImprovements,
+        grammar: [],
+        vocabulary: [],
+        improved_example: '',
+        coherence: { observations: [], suggestions: [] },
+        exercises: [],
+        filler_words_notes: cachedSession.filler_words_notes || '',
+        transcription_notes: '',
+        speaking_duration_seconds: durationSec ?? cachedSession.speaking_duration_seconds,
+        ...paceData,
+      };
+
+      console.log(`Returned cached feedback for ${audio_url} in ${Date.now() - startedAt}ms`);
+      return res.json(cachedResponse);
+    }
 
     const fileName = path.basename(audio_url);
     const filePath = path.join(UPLOAD_DIR, fileName);
@@ -461,52 +593,91 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       });
     }
 
-    const audioBuffer = fs.readFileSync(filePath);
+    // Проверяем, есть ли уже сохранённый транскрипт для этого аудио, чтобы не запускать Azure заново
+    const { rows: transcriptRows } = await pool.query(
+      `SELECT transcript, fluency_score, pronunciation_score
+       FROM practice_sessions
+       WHERE user_id = $1
+         AND recording_url = $2
+         AND transcript IS NOT NULL
+         AND BTRIM(transcript) <> ''
+         AND fluency_score IS NOT NULL
+       ORDER BY updated_at DESC NULLS LAST, id DESC
+       LIMIT 1`,
+      [uid(req), audio_url]
+    );
 
-    // STEP 1: Speech recognition and pronunciation assessment.
-    let azureResult;
-    const azureStart = Date.now();
+    let transcript;
+    let clampedFluency100;
+    let clampedPron100;
+    let azureAverages;
 
-    try {
-      azureResult = await analyzePronunciation(audioBuffer);
-    } catch (err) {
-      console.error('Azure analysis error:', err);
+    if (transcriptRows[0]) {
+      transcript = transcriptRows[0].transcript;
+      const savedFluency = Number(transcriptRows[0].fluency_score);
+      const savedPron = Number(transcriptRows[0].pronunciation_score);
 
-      return res.status(502).json({
-        error: 'Azure Speech analysis failed',
-        details: err.message
-      });
+      clampedFluency100 = scale === 'ielts'
+        ? Math.max(0, Math.min(100, Math.round((savedFluency / 9) * 100)))
+        : Math.max(0, Math.min(100, savedFluency * 4));
+
+      clampedPron100 = Number.isFinite(savedPron) && savedPron > 0
+        ? (scale === 'ielts'
+            ? Math.max(0, Math.min(100, Math.round((savedPron / 9) * 100)))
+            : Math.max(0, Math.min(100, savedPron * 4)))
+        : clampedFluency100;
+
+      azureAverages = {
+        fluencyScore: clampedFluency100,
+        pronunciationScore: Number.isFinite(savedPron) && savedPron > 0 ? clampedPron100 : null,
+      };
+      console.log(`Reused cached Azure transcript for ${audio_url} in 0ms`);
+    } else {
+      const audioBuffer = fs.readFileSync(filePath);
+
+      // STEP 1: Speech recognition and pronunciation assessment.
+      let azureResult;
+      const azureStart = Date.now();
+
+      try {
+        azureResult = await analyzePronunciation(audioBuffer);
+      } catch (err) {
+        console.error('Azure analysis error:', err);
+
+        return res.status(502).json({
+          error: 'Azure Speech analysis failed',
+          details: err.message
+        });
+      }
+
+      console.log(`Azure recognition finished in ${Date.now() - azureStart}ms`);
+
+      transcript = azureResult.transcript;
+
+      if (!transcript || !transcript.trim()) {
+        return res.status(422).json({
+          error: 'No speech detected in the recording'
+        });
+      }
+
+      // STEP 2: Check Azure fluency assessment.
+      const azureFluency = azureResult.averages?.fluencyScore;
+
+      if (!Number.isFinite(azureFluency)) {
+        console.error('Azure did not return a valid fluency score');
+
+        return res.status(502).json({
+          error: 'Azure could not assess speech fluency'
+        });
+      }
+
+      clampedFluency100 = Math.max(0, Math.min(100, Number(azureFluency)));
+      clampedPron100 = Number.isFinite(Number(azureResult.averages?.pronunciationScore))
+        ? Math.max(0, Math.min(100, Number(azureResult.averages.pronunciationScore)))
+        : clampedFluency100;
+      azureAverages = azureResult.averages;
     }
 
-    console.log(`Azure recognition finished in ${Date.now() - azureStart}ms`);
-
-    const transcript = azureResult.transcript;
-
-    if (!transcript || !transcript.trim()) {
-      return res.status(422).json({
-        error: 'No speech detected in the recording'
-      });
-    }
-
-    // STEP 2: Check Azure fluency assessment & persist Azure transcript/metrics immediately.
-    const azureFluency = azureResult.averages?.fluencyScore;
-
-    if (!Number.isFinite(azureFluency)) {
-      console.error('Azure did not return a valid fluency score');
-
-      return res.status(502).json({
-        error: 'Azure could not assess speech fluency'
-      });
-    }
-
-    const clampedFluency100 = Math.max(0, Math.min(100, Number(azureFluency)));
-    const clampedPron100 = Number.isFinite(Number(azureResult.averages?.pronunciationScore))
-      ? Math.max(0, Math.min(100, Number(azureResult.averages.pronunciationScore)))
-      : clampedFluency100;
-
-    const durationSec = Number.isFinite(Number(speaking_duration_seconds))
-      ? Number(speaking_duration_seconds)
-      : null;
     const pace = speakingPace(transcript, durationSec);
     const paceData = { words_per_minute: pace?.words_per_minute ?? null, pace: pace?.pace ?? null };
 
@@ -583,7 +754,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         question: resolvedTopic,
         level: resolvedLevel,
         transcript,
-        azureAssessment: azureResult.averages,
+        azureAssessment: azureAverages,
         evaluationMode: scale,
         referenceMaterial,
       });
@@ -594,7 +765,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
 
       aiResult = {
         feedback_summary:
-          'Speech recognition and fluency assessment completed via Azure. Detailed AI coaching feedback is temporarily unavailable due to high model demand.',
+          `${FALLBACK_SUMMARY_PREFIX} due to high model demand.`,
         content_score: 12,
         grammar_score: 12,
         vocabulary_score: pronScore25,
@@ -740,7 +911,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         vocabulary_score: vocabularyScore,
         grammar_score: grammarScore,
         pronunciation_score: null,
-        pronunciation_percent: Number.isFinite(azureResult.averages?.pronunciationScore) ? Math.round(clampedPron100) : null,
+        pronunciation_percent: Number.isFinite(azureAverages?.pronunciationScore) ? Math.round(clampedPron100) : null,
         ielts: null,
         feedback_summary: aiResult.feedback_summary || '',
         strengths: aiResult.strengths || [],
