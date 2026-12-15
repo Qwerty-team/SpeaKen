@@ -21,6 +21,7 @@ function ensureLoaded() {
     .known()
     .then((ids) => {
       cache = Object.fromEntries((ids || []).map((id) => [id, true]));
+      moveOldBrowserProgress();
     })
     .catch(() => {
       cache = {};
@@ -28,6 +29,34 @@ function ensureLoaded() {
     .finally(() => {
       loading = null;
       emit();
+    });
+}
+
+// Words marked before progress moved to the database were kept in this browser.
+// Send them to the server once, then forget the browser copy.
+const OLD_KEY = "speaken_vocab_known";
+function moveOldBrowserProgress() {
+  let old;
+  try {
+    old = JSON.parse(localStorage.getItem(OLD_KEY) || "null");
+  } catch {
+    old = null;
+  }
+  if (!old || typeof old !== "object") return;
+  const ids = Object.keys(old).filter((id) => old[id] && !cache[id]);
+  ids.forEach((id) => {
+    cache = { ...cache, [id]: true };
+  });
+  Promise.all(ids.map((id) => api.vocabulary.markKnown(id)))
+    .then(() => {
+      try {
+        localStorage.removeItem(OLD_KEY);
+      } catch {
+        /* ignore */
+      }
+    })
+    .catch(() => {
+      /* server not ready — try again next time */
     });
 }
 
