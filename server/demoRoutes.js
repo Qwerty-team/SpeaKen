@@ -1,7 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
+const crypto = require('crypto');а
 
 const { analyzePronunciation } = require('./azureSpeech'); // Укажите правильный путь к папке с сервисами, если он отличается
 const { generateFeedback } = require('./geminiFeedback');
@@ -404,7 +404,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     });
   }));
 
- router.post('/api/functions/analyzePresentation', requireAuth, wrap(async (req, res) => {
+router.post('/api/functions/analyzePresentation', requireAuth, wrap(async (req, res) => {
     const startedAt = Date.now();
     const {
       audio_url,
@@ -454,59 +454,76 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       ? Number(speaking_duration_seconds)
       : (sessionRow?.speaking_duration_seconds ?? null);
 
+    const fileName = path.basename(audio_url);
+    const filePath = path.join(UPLOAD_DIR, fileName);
+    const fileOwner = recordingOwner(fileName);
+
+    if ((fileOwner && fileOwner !== String(uid(req))) || !fs.existsSync(filePath)) {
+      return res.status(404).json({
+        error: 'Audio file not found'
+      });
+    }
+
     const FALLBACK_SUMMARY_PREFIX =
       'Speech recognition and fluency assessment completed via Azure. Detailed AI coaching feedback is temporarily unavailable';
 
-    // Ищем уже готовый фидбэк по этому видео (сначала в текущей сессии, затем по audio_url)
-    const { rows: cachedRows } = await pool.query(
+    // Ищем уже сохранённый полный фидбэк для этого же файла (сравниваем по basename, чтобы совпадали /uploads/x и полный URL)
+    const { rows: matchingSessions } = await pool.query(
       `SELECT *
        FROM practice_sessions
        WHERE user_id = $1
-         AND recording_url = $2
          AND transcript IS NOT NULL
          AND BTRIM(transcript) <> ''
          AND feedback_summary IS NOT NULL
          AND BTRIM(feedback_summary) <> ''
+         AND (
+           recording_url = $2
+           OR recording_url LIKE $3
+           OR ($4::bigint IS NOT NULL AND id = $4)
+         )
        ORDER BY
-         CASE WHEN id = $3 THEN 0 ELSE 1 END,
+         CASE WHEN id = $4 THEN 0 ELSE 1 END,
          updated_at DESC NULLS LAST,
-         id DESC
-       LIMIT 1`,
-      [uid(req), audio_url, sessionId || -1]
+         id DESC`,
+      [uid(req), audio_url, `%/${fileName}`, sessionId]
     );
 
-    const cachedSession = cachedRows[0];
-    const hasCompleteCachedFeedback =
-      cachedSession &&
-      !String(cachedSession.feedback_summary).startsWith(FALLBACK_SUMMARY_PREFIX) &&
-      (
-        cachedSession.overall_score !== null ||
-        cachedSession.overall_band !== null ||
-        cachedSession.content_score !== null
-      );
+    const readySession = matchingSessions.find((row) => {
+      const summary = String(row.feedback_summary || '');
+      const hasScores =
+        row.overall_score !== null ||
+        row.overall_band !== null ||
+        row.content_score !== null ||
+        (Array.isArray(row.strengths) && row.strengths.length > 0);
+      return hasScores && !summary.startsWith(FALLBACK_SUMMARY_PREFIX);
+    });
 
-    if (hasCompleteCachedFeedback) {
-      const pace = speakingPace(cachedSession.transcript, durationSec ?? cachedSession.speaking_duration_seconds);
+    if (readySession) {
+      const pace = speakingPace(
+        readySession.transcript,
+        durationSec ?? readySession.speaking_duration_seconds
+      );
       const paceData = {
-        words_per_minute: pace?.words_per_minute ?? cachedSession.words_per_minute ?? null,
+        words_per_minute: pace?.words_per_minute ?? readySession.words_per_minute ?? null,
         pace: pace?.pace ?? null,
       };
 
-      const cachedScale = normalizeScale(cachedSession.evaluation_scale || scale);
-      const parsedStrengths = Array.isArray(cachedSession.strengths)
-        ? cachedSession.strengths
+      const cachedScale = normalizeScale(readySession.evaluation_scale || scale);
+      const parsedStrengths = Array.isArray(readySession.strengths)
+        ? readySession.strengths
         : (() => {
-            try { return JSON.parse(cachedSession.strengths || '[]'); } catch { return []; }
+            try { return JSON.parse(readySession.strengths || '[]'); } catch { return []; }
           })();
-      const parsedImprovements = Array.isArray(cachedSession.improvements)
-        ? cachedSession.improvements
+      const parsedImprovements = Array.isArray(readySession.improvements)
+        ? readySession.improvements
         : (() => {
-            try { return JSON.parse(cachedSession.improvements || '[]'); } catch { return []; }
+            try { return JSON.parse(readySession.improvements || '[]'); } catch { return []; }
           })();
 
-      const targetSessionId = sessionId ?? cachedSession.id;
+      const targetSessionId = sessionId ?? readySession.id;
 
-      if (sessionId !== null && Number(sessionId) !== Number(cachedSession.id)) {
+      // Если фронт создал новую сессию для повторного анализа, копируем в неё готовый фидбэк
+      if (sessionId !== null && Number(sessionId) !== Number(readySession.id)) {
         await pool.query(
           `UPDATE practice_sessions
            SET
@@ -531,19 +548,19 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
            WHERE id = $17 AND user_id = $18`,
           [
             audio_url,
-            cachedSession.transcript,
-            cachedSession.overall_score,
-            cachedSession.overall_band,
-            cachedSession.content_score,
-            cachedSession.fluency_score,
-            cachedSession.vocabulary_score,
-            cachedSession.grammar_score,
-            cachedSession.pronunciation_score,
-            cachedSession.feedback_summary,
+            readySession.transcript,
+            readySession.overall_score,
+            readySession.overall_band,
+            readySession.content_score,
+            readySession.fluency_score,
+            readySession.vocabulary_score,
+            readySession.grammar_score,
+            readySession.pronunciation_score,
+            readySession.feedback_summary,
             JSON.stringify(parsedStrengths),
             JSON.stringify(parsedImprovements),
-            cachedSession.filler_words_notes || '',
-            durationSec ?? cachedSession.speaking_duration_seconds,
+            readySession.filler_words_notes || '',
+            durationSec ?? readySession.speaking_duration_seconds,
             paceData.words_per_minute,
             cachedScale,
             sessionId,
@@ -552,20 +569,20 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         );
       }
 
-      const cachedResponse = {
+      const cachedPayload = {
         session_id: targetSessionId ? String(targetSessionId) : null,
         scale: cachedScale,
-        transcript: cachedSession.transcript,
-        overall_score: cachedSession.overall_score !== null ? Number(cachedSession.overall_score) : null,
-        overall_band: cachedSession.overall_band !== null ? Number(cachedSession.overall_band) : null,
-        content_score: cachedSession.content_score !== null ? Number(cachedSession.content_score) : null,
-        fluency_score: cachedSession.fluency_score !== null ? Number(cachedSession.fluency_score) : null,
-        vocabulary_score: cachedSession.vocabulary_score !== null ? Number(cachedSession.vocabulary_score) : null,
-        grammar_score: cachedSession.grammar_score !== null ? Number(cachedSession.grammar_score) : null,
-        pronunciation_score: cachedSession.pronunciation_score !== null ? Number(cachedSession.pronunciation_score) : null,
+        transcript: readySession.transcript,
+        overall_score: readySession.overall_score !== null ? Number(readySession.overall_score) : null,
+        overall_band: readySession.overall_band !== null ? Number(readySession.overall_band) : null,
+        content_score: readySession.content_score !== null ? Number(readySession.content_score) : null,
+        fluency_score: readySession.fluency_score !== null ? Number(readySession.fluency_score) : null,
+        vocabulary_score: readySession.vocabulary_score !== null ? Number(readySession.vocabulary_score) : null,
+        grammar_score: readySession.grammar_score !== null ? Number(readySession.grammar_score) : null,
+        pronunciation_score: readySession.pronunciation_score !== null ? Number(readySession.pronunciation_score) : null,
         pronunciation_percent: null,
         ielts: null,
-        feedback_summary: cachedSession.feedback_summary,
+        feedback_summary: readySession.feedback_summary,
         strengths: parsedStrengths,
         improvements: parsedImprovements,
         grammar: [],
@@ -573,38 +590,19 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         improved_example: '',
         coherence: { observations: [], suggestions: [] },
         exercises: [],
-        filler_words_notes: cachedSession.filler_words_notes || '',
+        filler_words_notes: readySession.filler_words_notes || '',
         transcription_notes: '',
-        speaking_duration_seconds: durationSec ?? cachedSession.speaking_duration_seconds,
+        speaking_duration_seconds: durationSec ?? readySession.speaking_duration_seconds,
         ...paceData,
       };
 
-      console.log(`Returned cached feedback for ${audio_url} in ${Date.now() - startedAt}ms`);
-      return res.json(cachedResponse);
+      console.log(`Returned saved feedback for ${fileName} (session ${readySession.id}) in ${Date.now() - startedAt}ms`);
+      return res.json(cachedPayload);
     }
 
-    const fileName = path.basename(audio_url);
-    const filePath = path.join(UPLOAD_DIR, fileName);
-    const fileOwner = recordingOwner(fileName);
-
-    if ((fileOwner && fileOwner !== String(uid(req))) || !fs.existsSync(filePath)) {
-      return res.status(404).json({
-        error: 'Audio file not found'
-      });
-    }
-
-    // Проверяем, есть ли уже сохранённый транскрипт для этого аудио, чтобы не запускать Azure заново
-    const { rows: transcriptRows } = await pool.query(
-      `SELECT transcript, fluency_score, pronunciation_score
-       FROM practice_sessions
-       WHERE user_id = $1
-         AND recording_url = $2
-         AND transcript IS NOT NULL
-         AND BTRIM(transcript) <> ''
-         AND fluency_score IS NOT NULL
-       ORDER BY updated_at DESC NULLS LAST, id DESC
-       LIMIT 1`,
-      [uid(req), audio_url]
+    // Если полного фидбэка ещё нет, проверяем, есть ли хотя бы готовый транскрипт по этому файлу
+    const existingTranscriptRow = matchingSessions.find(
+      (row) => row.transcript && String(row.transcript).trim() && row.fluency_score !== null
     );
 
     let transcript;
@@ -612,10 +610,10 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     let clampedPron100;
     let azureAverages;
 
-    if (transcriptRows[0]) {
-      transcript = transcriptRows[0].transcript;
-      const savedFluency = Number(transcriptRows[0].fluency_score);
-      const savedPron = Number(transcriptRows[0].pronunciation_score);
+    if (existingTranscriptRow) {
+      transcript = existingTranscriptRow.transcript;
+      const savedFluency = Number(existingTranscriptRow.fluency_score);
+      const savedPron = Number(existingTranscriptRow.pronunciation_score);
 
       clampedFluency100 = scale === 'ielts'
         ? Math.max(0, Math.min(100, Math.round((savedFluency / 9) * 100)))
@@ -631,7 +629,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         fluencyScore: clampedFluency100,
         pronunciationScore: Number.isFinite(savedPron) && savedPron > 0 ? clampedPron100 : null,
       };
-      console.log(`Reused cached Azure transcript for ${audio_url} in 0ms`);
+      console.log(`Reused saved transcript for ${fileName} from session ${existingTranscriptRow.id}`);
     } else {
       const audioBuffer = fs.readFileSync(filePath);
 
