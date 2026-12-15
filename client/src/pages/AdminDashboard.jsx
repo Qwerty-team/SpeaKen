@@ -1,16 +1,16 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, Ban, CheckCircle2, Database, KeyRound, Mail, Mic, Search, Server, ShieldCheck, Sparkles, UserPlus, Users,
+  Activity, BookOpen, Database, Mail, Mic, Search, ShieldCheck, Sparkles, Users, KeyRound,
 } from "lucide-react";
 import TopNav from "@/components/TopNav";
-import { Button } from "@/components/ui/button";
-import { LOGS, SERVICES, USERS, WEEKLY_SESSIONS } from "@/data/mockStaff";
+import { api } from "@/api/client";
+import { useAuth } from "@/context/Auth";
+import { ErrorNote, Spinner, Tabs, field, formatDate } from "@/components/classroom/ui";
 
-/* Admin dashboard — DESIGN MOCKUP on test data.
-   System administrator: user management, roles, service health, logs, AI configuration status. */
+/* System administrator: real users from the database, role changes, real usage numbers
+   and which services are configured on the server. */
 
 const ROLE_LABEL = { STUDENT: "Student", INSTRUCTOR: "Instructor", SYSTEM_ADMINISTRATOR: "Admin" };
-const SERVICE_ICON = { "API server": Server, Database, "Speech recognition": Mic, "AI feedback": Sparkles, Email: Mail };
 
 function Stat({ icon: Icon, label, value, hint }) {
   return (
@@ -24,205 +24,218 @@ function Stat({ icon: Icon, label, value, hint }) {
   );
 }
 
-function RoleBadge({ role }) {
-  const tone = {
-    SYSTEM_ADMINISTRATOR: "bg-primary text-primary-foreground",
-    INSTRUCTOR: "bg-accent text-accent-foreground",
-    STUDENT: "border border-border text-stone-600",
-  }[role];
-  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{ROLE_LABEL[role]}</span>;
-}
-
-function StatusDot({ status }) {
-  const tone = { Active: "bg-emerald-500", Pending: "bg-amber-500", Blocked: "bg-rose-500" }[status];
+function WeekChart({ days }) {
+  const max = Math.max(1, ...days.map((d) => d.count));
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-stone-600">
-      <span className={`h-2 w-2 rounded-full ${tone}`} /> {status}
-    </span>
-  );
-}
-
-function Tabs({ value, onChange, items }) {
-  return (
-    <div className="mb-6 inline-flex gap-1 rounded-xl border border-border bg-card p-1">
-      {items.map(([key, label]) => (
-        <button
-          key={key}
-          onClick={() => onChange(key)}
-          className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            value === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {label}
-        </button>
-      ))}
+    <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
+      <h3 className="mb-4 text-sm font-semibold text-foreground">Practice sessions, last 7 days</h3>
+      <div className="flex h-40 items-end gap-3">
+        {days.map((d) => (
+          <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
+            <span className="text-xs font-medium text-stone-600">{d.count}</span>
+            <div className="w-full rounded-t-lg bg-primary/80" style={{ height: `${Math.max(2, (d.count / max) * 120)}px` }} />
+            <span className="text-xs text-stone-400">
+              {new Date(`${d.day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short" })}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function UsersTab() {
+const SERVICES = [
+  ["database", "Database", Database, "PostgreSQL connection"],
+  ["speech_recognition", "Speech recognition", Mic, "AZURE_SPEECH_KEY + AZURE_SPEECH_REGION"],
+  ["ai_feedback", "AI feedback", Sparkles, "GEMINI_API_KEY"],
+  ["email", "Email (password reset)", Mail, "RESEND_API_KEY"],
+  ["google_login", "Google sign-in", KeyRound, "GOOGLE_CLIENT_ID"],
+];
+
+function UsersTab({ me }) {
+  const [users, setUsers] = useState(null);
   const [query, setQuery] = useState("");
-  const [role, setRole] = useState("ALL");
-  const rows = useMemo(
-    () =>
-      USERS.filter(
-        (u) =>
-          (role === "ALL" || u.role === role) &&
-          (u.name + u.email).toLowerCase().includes(query.toLowerCase())
-      ),
-    [query, role]
-  );
+  const [roleFilter, setRoleFilter] = useState("ALL");
+  const [error, setError] = useState(null);
+  const [savedId, setSavedId] = useState(null);
+
+  const load = useCallback(() => {
+    api.admin.users().then(setUsers).catch((e) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  const shown = useMemo(() => {
+    if (!users) return [];
+    const q = query.trim().toLowerCase();
+    return users.filter(
+      (u) => (roleFilter === "ALL" || u.role === roleFilter) && (!q || u.email.toLowerCase().includes(q) || (u.display_name || "").toLowerCase().includes(q))
+    );
+  }, [users, query, roleFilter]);
+
+  const setRole = async (u, role) => {
+    setError(null);
+    try {
+      await api.admin.setRole(u.id, role);
+      setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, role } : x)));
+      setSavedId(u.id);
+      setTimeout(() => setSavedId(null), 1500);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
 
   return (
-    <>
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 md:max-w-sm">
-          <Search className="h-4 w-4 text-stone-400" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email" className="w-full bg-transparent text-sm outline-none" />
+    <div>
+      <p className="mb-4 text-sm text-stone-500">
+        Everyone registers as a student. To make someone an instructor (or admin), change their role here — it takes effect the next time they open the site.
+      </p>
+      <div className="mb-4 flex flex-wrap gap-3">
+        <div className="relative min-w-[240px] flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+          <input className={`${field} pl-9`} placeholder="Search by email" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
-        <div className="flex gap-2">
-          <select value={role} onChange={(e) => setRole(e.target.value)} className="rounded-xl border border-border bg-card px-3 py-2 text-sm">
-            <option value="ALL">All roles</option>
-            <option value="STUDENT">Students</option>
-            <option value="INSTRUCTOR">Instructors</option>
-            <option value="SYSTEM_ADMINISTRATOR">Admins</option>
-          </select>
-          <Button><UserPlus className="h-4 w-4" /> Invite instructor</Button>
-        </div>
+        <select className={field.replace("w-full", "w-44")} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+          <option value="ALL">All roles</option>
+          {Object.entries(ROLE_LABEL).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}s
+            </option>
+          ))}
+        </select>
       </div>
-
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-left text-xs uppercase tracking-wider text-stone-500">
-            <tr>
-              <th className="px-4 py-3">User</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Joined</th><th className="px-4 py-3">Last login</th><th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((u) => (
-              <tr key={u.id} className="hover:bg-muted/40">
-                <td className="px-4 py-3"><p className="font-medium text-foreground">{u.name}</p><p className="text-xs text-stone-500">{u.email}</p></td>
-                <td className="px-4 py-3"><RoleBadge role={u.role} /></td>
-                <td className="px-4 py-3"><StatusDot status={u.status} /></td>
-                <td className="px-4 py-3 text-stone-500">{u.joined}</td>
-                <td className="px-4 py-3 text-stone-500">{u.lastLogin}</td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-end gap-1.5">
-                    {u.status === "Pending" && (
-                      <button className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground"><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>
-                    )}
-                    {u.role !== "SYSTEM_ADMINISTRATOR" && (
-                      <button className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-semibold text-stone-600 hover:border-rose-300 hover:text-rose-700">
-                        <Ban className="h-3.5 w-3.5" /> {u.status === "Blocked" ? "Unblock" : "Block"}
-                      </button>
-                    )}
-                  </div>
-                </td>
+      <ErrorNote>{error}</ErrorNote>
+      {!users ? (
+        <Spinner />
+      ) : (
+        <div className="mt-2 overflow-hidden rounded-2xl border border-border bg-card">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/60 text-left text-xs uppercase tracking-wider text-stone-500">
+              <tr>
+                <th className="px-4 py-3">Email</th>
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Registered</th>
+                <th className="px-4 py-3">Last practice</th>
+                <th className="px-4 py-3">Role</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
+            </thead>
+            <tbody>
+              {shown.map((u) => (
+                <tr key={u.id} className="border-t border-border">
+                  <td className="px-4 py-3 font-medium text-foreground">{u.email}</td>
+                  <td className="px-4 py-3 text-stone-600">{u.display_name || "—"}</td>
+                  <td className="px-4 py-3 text-stone-500">{formatDate(u.created_at)}</td>
+                  <td className="px-4 py-3 text-stone-500">{formatDate(u.last_active)}</td>
+                  <td className="px-4 py-3">
+                    {String(u.id) === String(me?.id) ? (
+                      <span className="text-sm text-stone-500">Admin (you)</span>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <select
+                          aria-label={`Role of ${u.email}`}
+                          className="rounded-lg border border-border bg-background px-2 py-1 text-sm"
+                          value={u.role || "STUDENT"}
+                          onChange={(e) => setRole(u, e.target.value)}
+                        >
+                          {Object.entries(ROLE_LABEL).map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                        {savedId === u.id && <span className="text-xs font-medium text-emerald-700">Saved</span>}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
+                    No users match.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 
-function SystemTab() {
-  const max = Math.max(...WEEKLY_SESSIONS.map((d) => d.value));
-  const logTone = { error: "text-rose-700", warn: "text-amber-700", info: "text-stone-500" };
-
+function SystemTab({ stats }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <section>
-        <h2 className="mb-3 font-heading text-lg font-semibold text-foreground">Services</h2>
-        <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-          {SERVICES.map((s) => {
-            const Icon = SERVICE_ICON[s.name] || Server;
+    <div className="space-y-6">
+      <WeekChart days={stats.sessions_week} />
+      <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
+        <h3 className="mb-1 text-sm font-semibold text-foreground">Services</h3>
+        <p className="mb-4 text-sm text-stone-500">
+          Shows whether each key is set in the server environment (Render → Environment). Key values are never shown.
+        </p>
+        <div className="divide-y divide-border">
+          {SERVICES.map(([key, label, Icon, env]) => {
+            const ok = !!stats.services[key];
             return (
-              <div key={s.name} className="flex items-center gap-3 p-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-foreground">{s.name}</p>
-                  <p className="truncate text-xs text-stone-500">{s.detail}</p>
+              <div key={key} className="flex items-center gap-3 py-3">
+                <Icon className="h-4 w-4 text-stone-500" />
+                <div className="flex-1">
+                  <div className="text-sm font-medium text-foreground">{label}</div>
+                  <div className="font-mono text-xs text-stone-400">{env}</div>
                 </div>
-                <div className="text-right">
-                  <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${s.status === "ok" ? "text-emerald-700" : "text-amber-700"}`}>
-                    <span className={`h-2 w-2 rounded-full ${s.status === "ok" ? "bg-emerald-500" : "bg-amber-500"}`} />
-                    {s.status === "ok" ? "Operational" : "Near limit"}
-                  </span>
-                  <p className="text-xs text-stone-500">{s.value}</p>
-                </div>
+                <span className={`inline-flex items-center gap-1.5 text-sm ${ok ? "text-emerald-700" : "text-rose-700"}`}>
+                  <span className={`h-2 w-2 rounded-full ${ok ? "bg-emerald-500" : "bg-rose-500"}`} />
+                  {ok ? "Configured" : "Not configured"}
+                </span>
               </div>
             );
           })}
         </div>
-
-        <h2 className="mb-3 mt-6 font-heading text-lg font-semibold text-foreground">AI configuration</h2>
-        <div className="space-y-2 rounded-2xl border border-border bg-card p-4 text-sm">
-          {[["AZURE_SPEECH_KEY", "Set"], ["AZURE_SPEECH_REGION", "westeurope"], ["GEMINI_API_KEY", "Set"]].map(([k, v]) => (
-            <div key={k} className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-2 font-mono text-xs text-stone-600"><KeyRound className="h-3.5 w-3.5" /> {k}</span>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> {v}</span>
-            </div>
-          ))}
-          <p className="pt-2 text-xs text-stone-500">Keys are stored on the server (Render → Environment) and are never shown in the browser.</p>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="mb-3 font-heading text-lg font-semibold text-foreground">Practice sessions this week</h2>
-        <div className="rounded-2xl border border-border bg-card p-5">
-          <div className="flex gap-3">
-            {WEEKLY_SESSIONS.map((d) => (
-              <div key={d.day} className="flex flex-1 flex-col items-center gap-1.5">
-                <div className="flex h-36 w-full flex-col items-center justify-end gap-1">
-                  <span className="text-xs font-medium text-foreground">{d.value}</span>
-                  <div className="w-full max-w-[36px] rounded-t-[4px] bg-primary" style={{ height: `${(d.value / max) * 85}%` }} />
-                </div>
-                <span className="text-xs text-stone-500">{d.day}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <h2 className="mb-3 mt-6 font-heading text-lg font-semibold text-foreground">Recent log</h2>
-        <div className="divide-y divide-border rounded-2xl border border-border bg-card font-mono text-xs">
-          {LOGS.map((l, i) => (
-            <div key={i} className="flex gap-3 px-4 py-2.5">
-              <span className="text-stone-400">{l.time}</span>
-              <span className={`w-12 shrink-0 font-semibold uppercase ${logTone[l.level]}`}>{l.level}</span>
-              <span className="text-stone-600">{l.text}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      </div>
     </div>
   );
 }
 
 export default function AdminDashboard() {
+  const { user } = useAuth();
   const [tab, setTab] = useState("users");
+  const [stats, setStats] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    api.admin.stats().then(setStats).catch((e) => setError(e.message));
+  }, []);
 
   return (
     <div className="min-h-screen">
       <TopNav />
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <div className="mb-8">
-          <p className="mb-2 inline-flex items-center gap-2 text-sm font-medium text-primary"><ShieldCheck className="h-4 w-4" /> Administrator</p>
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">System overview</h1>
-          <p className="mt-1 text-muted-foreground">Manage users and roles, and keep an eye on the services SpeaKen depends on.</p>
+      <main className="mx-auto max-w-5xl px-6 py-8">
+        <div className="mb-6">
+          <p className="text-sm text-stone-500">System administrator</p>
+          <h1 className="font-heading text-3xl font-semibold text-foreground">
+            <ShieldCheck className="mr-2 inline h-7 w-7 text-primary" />
+            Administration
+          </h1>
         </div>
 
-        <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat icon={Users} label="Users" value="248" hint="212 students · 33 instructors · 3 admins" />
-          <Stat icon={UserPlus} label="Pending" value="1" hint="instructor request" />
-          <Stat icon={Activity} label="Sessions today" value="52" hint="+11% vs last week" />
-          <Stat icon={Mic} label="Speech minutes" value="216" hint="of 300 free this month" />
-        </div>
+        <ErrorNote>{error}</ErrorNote>
+        {stats && (
+          <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat icon={Users} label="Users" value={stats.users.total} hint={`${stats.users.students} students · ${stats.users.instructors} instructors`} />
+            <Stat icon={Activity} label="Sessions today" value={stats.sessions_today} />
+            <Stat icon={Mic} label="Speaking this month" value={`${stats.speaking_minutes_month} min`} />
+            <Stat icon={BookOpen} label="Classes" value={stats.classes} hint={`${stats.assignments} assignments · ${stats.submissions} submissions`} />
+          </div>
+        )}
 
-        <Tabs value={tab} onChange={setTab} items={[["users", "Users & roles"], ["system", "System"]]} />
-        {tab === "users" ? <UsersTab /> : <SystemTab />}
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            ["users", "Users & roles"],
+            ["system", "Usage & services"],
+          ]}
+        />
+        {tab === "users" ? <UsersTab me={user} /> : stats ? <SystemTab stats={stats} /> : <Spinner />}
       </main>
     </div>
   );

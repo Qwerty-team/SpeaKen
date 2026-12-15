@@ -1,18 +1,117 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, CheckCircle2, ClipboardList, Play } from "lucide-react";
 import { api } from "@/api/client";
+import { Button } from "@/components/ui/button";
+import { ErrorNote, formatDate } from "@/components/classroom/ui";
 import TopNav from "@/components/TopNav";
 import PracticeSetup from "@/components/practice/PracticeSetup";
 import ResearchPhase from "@/components/practice/ResearchPhase";
 import PresentationPhase from "@/components/practice/PresentationPhase";
 import EvaluationResults from "@/components/practice/EvaluationResults";
 
+const LEVEL_TO_DIFFICULTY = { A1: "beginner", A2: "beginner", B1: "intermediate", B2: "intermediate", C1: "advanced", C2: "advanced" };
+
+// Shown instead of the practice setup when the student opens an assignment.
+function AssignmentIntro({ assignment, onStart, loading }) {
+  return (
+    <div className="mx-auto max-w-2xl px-6 py-10">
+      <Link to={`/assignments/${assignment.id}`} className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-stone-500 hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> Back to assignment
+      </Link>
+      <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold uppercase tracking-wider text-accent-foreground">
+          <ClipboardList className="h-3.5 w-3.5" /> Assignment · {assignment.class_name}
+        </span>
+        <h1 className="mt-3 font-heading text-2xl font-bold text-foreground sm:text-3xl">{assignment.title}</h1>
+        <p className="mt-1 text-sm text-stone-500">
+          From {assignment.teacher} · due {formatDate(assignment.due_date, true)} · {assignment.max_minutes} min speaking
+        </p>
+        <p className="mt-4 whitespace-pre-line leading-relaxed text-stone-600">{assignment.prompt_text}</p>
+        <p className="mt-5 rounded-xl bg-muted px-4 py-3 text-sm text-stone-600">
+          Same as normal practice: first a study phase, then your camera turns on and you present. When the AI evaluation is
+          ready, the result and the video are handed in to your teacher automatically.
+        </p>
+        <Button size="lg" className="mt-5 w-full" onClick={onStart} disabled={loading}>
+          <Play className="h-4 w-4" /> {loading ? "Preparing…" : "Start study phase"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const assignmentId = searchParams.get("assignment");
+  const [assignment, setAssignment] = useState(null);
+  const [submitState, setSubmitState] = useState(null); // null | "sending" | "done" | error message
   const [stage, setStage] = useState("setup"); // setup | research | presentation | results
   const [session, setSession] = useState(null);
   const [evaluation, setEvaluation] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [takeKey, setTakeKey] = useState(0); // bump to restart the camera for a new recording
   const [error, setError] = useState(null);
+
+  // Load the assignment (if the student came from the Assignments page).
+  useEffect(() => {
+    setAssignment(null);
+    setSubmitState(null);
+    setSession(null);
+    setEvaluation(null);
+    setStage("setup");
+    if (!assignmentId) return;
+    api.classroom
+      .myAssignment(assignmentId)
+      .then((a) => {
+        if (a.status !== "todo") navigate(`/assignments/${a.id}`, { replace: true });
+        else setAssignment(a);
+      })
+      .catch((e) => setError(e.message));
+  }, [assignmentId, navigate]);
+
+  // Assignment: the teacher's task becomes the topic of a normal practice session.
+  const handleStartAssignment = async () => {
+    setGenerating(true);
+    setError(null);
+    try {
+      const created = await api.sessions.create({
+        language: "English",
+        category: "Assignment",
+        difficulty: LEVEL_TO_DIFFICULTY[assignment.level] || "intermediate",
+        topic: assignment.title,
+        topic_guidance: assignment.prompt_text,
+        status: "research",
+        research_duration_seconds: 900,
+        speaking_time_limit: assignment.max_minutes,
+        evaluation_scale: assignment.evaluation_scale,
+      });
+      setSession({
+        ...created,
+        _reading_text: assignment.prompt_text,
+        _key_facts: [],
+        _vocabulary: [],
+        _description: `Assignment from ${assignment.teacher} · ${assignment.class_name}`,
+      });
+      setStage("research");
+    } catch (e) {
+      setError(e.message || "Could not start the assignment. Please try again.");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const submitToTeacher = async (sessionId) => {
+    setSubmitState("sending");
+    try {
+      await api.classroom.submit(assignment.id, sessionId);
+      setSubmitState("done");
+      window.dispatchEvent(new Event("speaken:progress-changed")); // assignments badge
+    } catch (e) {
+      setSubmitState(e.message || "Could not hand in the assignment.");
+    }
+  };
 
   const handleGenerate = async (language, category, speakingTimeLimit, difficulty, evaluationScale) => {
     setGenerating(true);
@@ -104,14 +203,25 @@ export default function Home() {
       });
 
       setStage("results");
+      window.dispatchEvent(new Event("speaken:progress-changed")); // streak in the top bar
+      if (assignment) submitToTeacher(session.id);
     } catch (e) {
-      setError(e.message || "Analysis failed. Please try again.");
+      const msg = e.message || "";
+      setError(
+        /no speech/i.test(msg)
+          ? "We couldn't hear any speech in the recording. Check that your microphone is on and not muted, then press “Record again”."
+          : `${msg || "Analysis failed."} You can record again or analyze the same video again.`
+      );
     } finally {
       setAnalyzing(false);
     }
   };
 
   const handleNewSession = () => {
+    if (assignment) {
+      navigate(`/assignments/${assignment.id}`);
+      return;
+    }
     setSession(null);
     setEvaluation(null);
     setError(null);
@@ -130,15 +240,53 @@ export default function Home() {
         </div>
       )}
 
-      {stage === "setup" && <PracticeSetup onGenerate={handleGenerate} loading={generating} />}
+      {stage === "setup" && assignmentId && assignment && (
+        <AssignmentIntro assignment={assignment} onStart={handleStartAssignment} loading={generating} />
+      )}
+      {stage === "setup" && !assignmentId && <PracticeSetup onGenerate={handleGenerate} loading={generating} />}
       {stage === "research" && (
-        <ResearchPhase session={session} onStart={handleStartPresentation} onNewTopic={handleNewTopic} />
+        <ResearchPhase
+          session={session}
+          onStart={handleStartPresentation}
+          onNewTopic={handleNewTopic}
+          newTopicLabel={assignment ? "Back to task" : undefined}
+        />
       )}
       {stage === "presentation" && (
-        <PresentationPhase session={session} onComplete={handleComplete} analyzing={analyzing} />
+        <PresentationPhase
+          key={takeKey}
+          session={session}
+          onComplete={handleComplete}
+          analyzing={analyzing}
+          onRetake={() => {
+            setError(null);
+            setTakeKey((k) => k + 1);
+          }}
+        />
+      )}
+      {stage === "results" && assignment && (
+        <div className="mx-auto mt-6 max-w-2xl px-6">
+          {submitState === "done" ? (
+            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+              <CheckCircle2 className="h-4 w-4" /> Handed in to {assignment.teacher}. You'll see their review in Assignments.
+            </div>
+          ) : submitState === "sending" || submitState === null ? (
+            <div className="rounded-2xl border border-border bg-card px-4 py-3 text-sm text-stone-500">Handing in to your teacher…</div>
+          ) : (
+            <div className="space-y-2">
+              <ErrorNote>{submitState}</ErrorNote>
+              <Button variant="outline" onClick={() => submitToTeacher(session.id)}>Try again</Button>
+            </div>
+          )}
+        </div>
       )}
       {stage === "results" && (
-        <EvaluationResults evaluation={evaluation} session={session} onNewSession={handleNewSession} />
+        <EvaluationResults
+          evaluation={evaluation}
+          session={session}
+          onNewSession={handleNewSession}
+          newSessionLabel={assignment ? "Back to assignments" : undefined}
+        />
       )}
     </div>
   );

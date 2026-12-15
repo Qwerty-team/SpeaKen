@@ -79,7 +79,7 @@ function publicProfile(u) {
     id: String(u.id),
     email: u.email,
     username: u.username,
-    display_name: u.display_name || u.username,
+    display_name: u.display_name || '',
     full_name: u.full_name || '',
     bio: u.bio || '',
     avatar_url: u.avatar_url || '',

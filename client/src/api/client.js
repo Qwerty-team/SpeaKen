@@ -73,6 +73,14 @@ async function request(path, { method = "GET", body, headers = {} } = {}) {
   return text ? JSON.parse(text) : null;
 }
 
+// Lets per-user caches (e.g. known vocabulary words) reset when the account changes.
+function authChanged() {
+  try {
+    window.dispatchEvent(new Event("speaken:auth-changed"));
+  } catch {
+  }
+}
+
 export const api = {
   topics: {
   async list() {
@@ -95,13 +103,14 @@ export const api = {
       return request("/api/auth/me");
     },
     login(email, password) {
-
+      authChanged();
       return request("/api/auth/login", { method: "POST", body: { email, password } });
     },
     register(email, password) {
       return request("/api/auth/register", { method: "POST", body: { email, password } });
     },
     async logout() {
+      authChanged();
       if (isLocalMode()) {
         try {
           localStorage.removeItem(LOCAL_USER_KEY);
@@ -220,6 +229,48 @@ export const api = {
     },
   },
 
+  // Classes and assignments (instructor and student) — all stored in the database.
+  classroom: {
+    // instructor
+    classes: () => request("/api/classes"),
+    createClass: (data) => request("/api/classes", { method: "POST", body: data }),
+    updateClass: (id, data) => request(`/api/classes/${id}`, { method: "PATCH", body: data }),
+    deleteClass: (id) => request(`/api/classes/${id}`, { method: "DELETE" }),
+    newCode: (id) => request(`/api/classes/${id}/code`, { method: "POST" }),
+    students: (classId) => request(`/api/classes/${classId}/students`),
+    removeStudent: (classId, studentId) =>
+      request(`/api/classes/${classId}/students/${studentId}`, { method: "DELETE" }),
+    assignments: (classId) => request(`/api/classes/${classId}/assignments`),
+    createAssignment: (classId, data) =>
+      request(`/api/classes/${classId}/assignments`, { method: "POST", body: data }),
+    assignment: (id) => request(`/api/assignments/${id}`),
+    updateAssignment: (id, data) => request(`/api/assignments/${id}`, { method: "PATCH", body: data }),
+    deleteAssignment: (id) => request(`/api/assignments/${id}`, { method: "DELETE" }),
+    reviewQueue: () => request("/api/review-queue"),
+    submission: (id) => request(`/api/submissions/${id}`),
+    review: (id, data) => request(`/api/submissions/${id}`, { method: "PATCH", body: data }),
+    // student
+    join: (code) => request("/api/classes/join", { method: "POST", body: { code } }),
+    myClasses: () => request("/api/my/classes"),
+    leave: (classId) => request(`/api/my/classes/${classId}`, { method: "DELETE" }),
+    myAssignments: () => request("/api/my/assignments"),
+    myAssignment: (id) => request(`/api/my/assignments/${id}`),
+    submit: (id, sessionId) =>
+      request(`/api/my/assignments/${id}/submit`, { method: "POST", body: { session_id: sessionId } }),
+  },
+
+  vocabulary: {
+    known: () => (isLocalMode() ? Promise.resolve([]) : request("/api/vocabulary/known")),
+    markKnown: (id) => request(`/api/vocabulary/known/${encodeURIComponent(id)}`, { method: "PUT" }),
+    unmarkKnown: (id) => request(`/api/vocabulary/known/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  },
+
+  admin: {
+    users: () => request("/api/admin/users"),
+    setRole: (id, role) => request(`/api/admin/users/${id}`, { method: "PATCH", body: { role } }),
+    stats: () => request("/api/admin/stats"),
+  },
+
   async uploadFile(file) {
     if (isLocalMode()) {
       return { file_url: URL.createObjectURL(file) };
@@ -235,3 +286,9 @@ export const api = {
     return res.json();
   },
 };
+
+// Uploaded recordings are stored as "/uploads/…" on the backend.
+export function mediaUrl(url) {
+  if (!url) return null;
+  return url.startsWith("/") ? `${BASE_URL}${url}` : url;
+}

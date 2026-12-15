@@ -2,6 +2,7 @@ import React from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { SeasonalThemeProvider } from "@/context/SeasonalTheme";
 import { AuthProvider, useAuth } from "@/context/Auth";
+import { ROLES, homeFor, roleOf } from "@/lib/roles";
 
 import Login from "@/pages/Login";
 import ForgotPassword from "@/pages/ForgotPassword";
@@ -12,6 +13,7 @@ import History from "@/pages/History";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import Vocabulary from "@/pages/Vocabulary";
+import Assignments from "@/pages/Assignments";
 import InstructorDashboard from "@/pages/InstructorDashboard";
 import AdminDashboard from "@/pages/AdminDashboard";
 
@@ -35,7 +37,8 @@ function RequireAuth({ children }) {
   return children;
 }
 
-// Only lets users with one of the given roles in. Everyone else goes back to the home page.
+// Only lets users with one of the given roles in. Everyone else is sent to their own home page
+// (students to practice, instructors to their class, admins to the admin page).
 // This only hides pages in the browser — the server must check the role too (requireRole).
 function RequireRole({ roles, children }) {
   const { user, loading } = useAuth();
@@ -54,12 +57,15 @@ function RequireRole({ roles, children }) {
     return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
   }
 
-  if (!roles.includes(user.role)) {
-    return <Navigate to="/" replace />;
+  if (!roles.includes(roleOf(user))) {
+    return <Navigate to={homeFor(user).path} replace />;
   }
 
   return children;
 }
+
+// Practice, progress and vocabulary are student features.
+const STUDENT_ONLY = [ROLES.STUDENT];
 
 export default function App() {
   return (
@@ -74,17 +80,17 @@ export default function App() {
             <Route
               path="/"
               element={
-                <RequireAuth>
+                <RequireRole roles={STUDENT_ONLY}>
                   <Home />
-                </RequireAuth>
+                </RequireRole>
               }
             />
             <Route
               path="/history"
               element={
-                <RequireAuth>
+                <RequireRole roles={STUDENT_ONLY}>
                   <History />
-                </RequireAuth>
+                </RequireRole>
               }
             />
             <Route
@@ -103,22 +109,33 @@ export default function App() {
                 </RequireAuth>
               }
             />
+            {["/assignments", "/assignments/:id"].map((path) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <RequireRole roles={STUDENT_ONLY}>
+                    <Assignments />
+                  </RequireRole>
+                }
+              />
+            ))}
             {["/vocabulary", "/vocabulary/:level", "/vocabulary/:level/:topicId"].map((path) => (
               <Route
                 key={path}
                 path={path}
                 element={
-                  <RequireAuth>
+                  <RequireRole roles={STUDENT_ONLY}>
                     <Vocabulary />
-                  </RequireAuth>
+                  </RequireRole>
                 }
               />
             ))}
-            {/* Design mockups on test data (US-12–US-15 are deferred). Only staff roles can open them. */}
+            {/* Staff areas. Only these roles can open them. */}
             <Route
               path="/instructor"
               element={
-                <RequireRole roles={["INSTRUCTOR", "SYSTEM_ADMINISTRATOR"]}>
+                <RequireRole roles={[ROLES.INSTRUCTOR, ROLES.ADMIN]}>
                   <InstructorDashboard />
                 </RequireRole>
               }
@@ -126,7 +143,7 @@ export default function App() {
             <Route
               path="/admin"
               element={
-                <RequireRole roles={["SYSTEM_ADMINISTRATOR"]}>
+                <RequireRole roles={[ROLES.ADMIN]}>
                   <AdminDashboard />
                 </RequireRole>
               }

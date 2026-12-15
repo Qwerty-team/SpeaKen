@@ -3,6 +3,7 @@ import { Globe, Bell, Award, Check } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useSeasonalTheme } from "@/context/SeasonalTheme";
+import { isStudent } from "@/lib/roles";
 
 const LANGUAGES = ["English","German"];
 
@@ -35,6 +36,8 @@ export default function ProfileSettings({ user, onUpdate }) {
     <section>
       <h2 className="mb-4 font-heading text-xl font-semibold text-foreground">Profile Settings</h2>
 
+      {/* Practice preferences are for students; staff only get Appearance */}
+      {isStudent(user) && (
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h3 className="mb-4 text-sm font-semibold text-foreground">Preferences</h3>
         <div className="space-y-4">
@@ -82,6 +85,7 @@ export default function ProfileSettings({ user, onUpdate }) {
           </div>
         </div>
       </div>
+      )}
 
       <div className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h3 className="text-sm font-semibold text-foreground">Appearance</h3>

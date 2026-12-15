@@ -803,8 +803,16 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-app.get('/api/auth/me', requireAuth, (req, res) => {
-  return res.json(publicUser(req.user));
+app.get('/api/auth/me', requireAuth, async (req, res) => {
+  // display_name is the name the user typed in Profile (empty until they set it).
+  let displayName = '';
+  try {
+    const { rows } = await pool.query('SELECT display_name FROM users WHERE id = $1', [req.user.id]);
+    displayName = rows[0]?.display_name || '';
+  } catch (err) {
+    // column may not exist yet on a fresh database
+  }
+  return res.json({ ...publicUser(req.user), display_name: displayName });
 });
 
 app.post('/api/auth/logout', (req, res) => {
@@ -860,6 +868,7 @@ app.get('/api/v1/topics/:id', async (req, res) => {
 });
 
 app.use(require('./demoRoutes')({ pool, requireAuth }));
+app.use(require('./classroom')({ pool, requireAuth }));
 
 app.get('/api/v1/reports/export-csv', requireAuth, async (req, res) => {
   try {

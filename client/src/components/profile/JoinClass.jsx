@@ -1,84 +1,105 @@
-import React, { useState } from "react";
-import { CheckCircle2, GraduationCap, LogOut, Users } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { GraduationCap, LogOut, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CLASS_INFO } from "@/data/mockStaff";
+import { api } from "@/api/client";
+import { ConfirmButton, ErrorNote } from "@/components/classroom/ui";
 
-/* Student profile block: join an instructor's class with a code.
-   MOCK: accepts only the demo code from mockStaff.js. Later: POST /api/classes/join { code }. */
+/* Student profile block: classes the student is in, and joining a class with the instructor's code. */
 
-export default function JoinClass({ initialClass = null }) {
-  const [joined, setJoined] = useState(initialClass);
+export default function JoinClass() {
+  const [classes, setClasses] = useState(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [joinedName, setJoinedName] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const load = useCallback(() => {
+    api.classroom
+      .myClasses()
+      .then(setClasses)
+      .catch(() => setClasses([]));
+  }, []);
+  useEffect(load, [load]);
 
   const join = async (e) => {
     e.preventDefault();
     setError("");
-    const value = code.trim().toUpperCase();
-    if (!value) {
+    setJoinedName("");
+    if (!code.trim()) {
       setError("Enter the code your instructor gave you.");
       return;
     }
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 300)); // pretend to call the server
-    setLoading(false);
-    if (value === CLASS_INFO.code) {
-      setJoined(CLASS_INFO);
+    try {
+      const cls = await api.classroom.join(code.trim());
+      setJoinedName(cls.name);
       setCode("");
-    } else {
-      setError("No class found with this code. Check it with your instructor.");
+      load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const leave = async (id) => {
+    try {
+      await api.classroom.leave(id);
+      load();
+    } catch (err) {
+      setError(err.message);
     }
   };
 
   return (
-    <section>
-      <h2 className="mb-4 font-heading text-xl font-semibold text-foreground">My class</h2>
+    <section className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
+      <h2 className="mb-1 flex items-center gap-2 font-heading text-lg font-semibold text-foreground">
+        <GraduationCap className="h-5 w-5 text-primary" /> My classes
+      </h2>
+      <p className="mb-5 text-sm text-stone-500">
+        Join your instructor's class to get assignments. Ask them for the class code.
+      </p>
 
-      {joined ? (
-        <div className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <GraduationCap className="h-6 w-6" />
-          </div>
-          <div className="flex-1">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-              <CheckCircle2 className="h-3.5 w-3.5" /> You're in this class
-            </p>
-            <p className="font-heading text-lg font-semibold text-foreground">{joined.name}</p>
-            <p className="text-sm text-stone-500">
-              Instructor: {joined.instructor} · <Users className="inline h-3.5 w-3.5" /> {joined.students} students
-            </p>
-          </div>
-          <Button variant="outline" onClick={() => setJoined(null)}>
-            <LogOut className="h-4 w-4" /> Leave class
-          </Button>
+      {classes && classes.length > 0 && (
+        <div className="mb-5 space-y-2">
+          {classes.map((c) => (
+            <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-foreground">
+                  {c.name}
+                  {c.level && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-foreground">{c.level}</span>}
+                </div>
+                <div className="text-sm text-stone-500">
+                  Instructor: {c.instructor} · {c.student_count} students
+                </div>
+              </div>
+              <ConfirmButton onConfirm={() => leave(c.id)} confirmText="Leave this class?">
+                <LogOut className="h-4 w-4" /> Leave
+              </ConfirmButton>
+            </div>
+          ))}
         </div>
-      ) : (
-        <form onSubmit={join} className="rounded-3xl border border-border bg-card p-6 shadow-sm">
-          <div className="mb-4 flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <GraduationCap className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="font-semibold text-foreground">Join a class</p>
-              <p className="text-sm text-stone-500">
-                Enter the code from your instructor to get their assignments and feedback.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="e.g. IT21-7KQ"
-              aria-label="Class code"
-              className="flex-1 rounded-xl border border-border bg-background px-4 py-2.5 font-mono text-sm uppercase tracking-widest outline-none focus:border-primary"
-            />
-            <Button type="submit" disabled={loading}>{loading ? "Joining…" : "Join class"}</Button>
-          </div>
-          {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
-        </form>
       )}
+
+      <form onSubmit={join} className="flex flex-wrap gap-2">
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          placeholder="Class code, e.g. K7Q2MX"
+          aria-label="Class code"
+          maxLength={12}
+          className="min-w-[200px] flex-1 rounded-xl border border-border bg-background px-3 py-2 font-mono text-sm tracking-widest outline-none focus:border-primary"
+        />
+        <Button type="submit" disabled={loading}>
+          <Plus className="h-4 w-4" /> Join class
+        </Button>
+      </form>
+      <div className="mt-3">
+        <ErrorNote>{error}</ErrorNote>
+        {joinedName && (
+          <p className="text-sm font-medium text-emerald-700">You joined “{joinedName}”. Your assignments are in the Assignments tab.</p>
+        )}
+      </div>
     </section>
   );
 }

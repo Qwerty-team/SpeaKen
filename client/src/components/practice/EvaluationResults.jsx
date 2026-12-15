@@ -191,7 +191,7 @@ function BreakdownIelts({ evaluation }) {
   );
 }
 
-export default function EvaluationResults({ evaluation, session, onNewSession }) {
+export default function EvaluationResults({ evaluation, session, onNewSession, newSessionLabel = "New practice session" }) {
   const navigate = useNavigate();
   if (!evaluation) return null;
 
@@ -251,7 +251,7 @@ export default function EvaluationResults({ evaluation, session, onNewSession })
 
       <div className="mt-6 grid grid-cols-2 gap-3">
         <Button size="lg" onClick={onNewSession}>
-          <RotateCcw className="h-4 w-4" /> New practice session
+          <RotateCcw className="h-4 w-4" /> {newSessionLabel}
         </Button>
         <Button size="lg" variant="outline" onClick={() => navigate("/history")}>
           <HistoryIcon className="h-4 w-4" /> View progress

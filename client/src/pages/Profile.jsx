@@ -7,6 +7,8 @@ import SubNav from "@/components/SubNav";
 import ProgressStats from "@/components/profile/ProgressStats";
 import VocabularyProgress from "@/components/profile/VocabularyProgress";
 import JoinClass from "@/components/profile/JoinClass";
+import { isStudent } from "@/lib/roles";
+import { useAuth } from "@/context/Auth";
 import Achievements from "@/components/profile/Achievements";
 import RecentActivity from "@/components/profile/RecentActivity";
 import ProfileSettings from "@/components/profile/ProfileSettings";
@@ -36,6 +38,7 @@ function computeStreak(sessions) {
 
 export default function Profile() {
   const navigate = useNavigate();
+  const auth = useAuth();
   const [user, setUser] = useState(null);
   const [sessions, setSessions] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -77,7 +80,9 @@ export default function Profile() {
 
   const handleUpdate = async (data) => {
     const updated = await api.auth.updateMe(data);
-    setUser(updated || { ...user, ...data });
+    const next = { ...user, ...(updated || data), role: user.role };
+    setUser(next);
+    auth?.setUser?.((u) => (u ? { ...u, display_name: next.display_name, bio: next.bio } : u));
   };
 
   if (!user || !sessions) {
@@ -88,8 +93,8 @@ export default function Profile() {
     );
   }
 
-  const displayName = user.display_name || user.full_name || "Learner";
-  const username = user.username || "";
+  const hasName = !!(user.display_name || "").trim();
+  const displayName = hasName ? user.display_name : user.email;
   const bio = user.bio || "";
   const avatarUrl = user.avatar_url;
   const initials = displayName
@@ -111,7 +116,12 @@ export default function Profile() {
             </div>
             <div className="flex-1 text-center sm:text-left">
               <h1 className="font-heading text-2xl font-semibold text-foreground">{displayName}</h1>
-              {username && <p className="text-sm text-stone-400">@{username}</p>}
+              {hasName && <p className="text-sm text-stone-400">{user.email}</p>}
+              {!hasName && !isStudent(user) && (
+                <p className="mt-1 text-sm font-medium text-amber-700">
+                  Add your name — students see it on their assignments.
+                </p>
+              )}
               <p className="mt-2 max-w-md text-sm leading-relaxed text-stone-500">
                 {bio || "No bio yet — click Edit Profile to add one."}
               </p>
@@ -122,15 +132,26 @@ export default function Profile() {
           </div>
         </section>
 
-        {(!user.role || user.role === "STUDENT") && <JoinClass />}
-        <ProgressStats stats={stats} />
-        <VocabularyProgress />
-        <Achievements stats={stats} />
-        <RecentActivity sessions={stats.completed.slice(0, 5)} />
+        {/* Learning blocks are for students only; instructors and admins see just their account */}
+        {isStudent(user) && (
+          <>
+            <JoinClass />
+            <ProgressStats stats={stats} />
+            <VocabularyProgress />
+            <Achievements stats={stats} />
+            <RecentActivity sessions={stats.completed.slice(0, 5)} />
+          </>
+        )}
         <ProfileSettings user={user} onUpdate={handleUpdate} />
       </div>
 
-      <EditProfileDialog open={editing} onOpenChange={setEditing} user={user} onSaved={handleUpdate} />
+      <EditProfileDialog
+        open={editing}
+        onOpenChange={setEditing}
+        user={user}
+        onSaved={handleUpdate}
+        nameHint={isStudent(user) ? "Optional." : "Students see this name on assignments, e.g. “Ms. Aigerim Bekova”."}
+      />
     </div>
   );
 }

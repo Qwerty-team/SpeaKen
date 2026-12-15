@@ -1,16 +1,20 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { useAuth } from "@/context/Auth";
+import { homeFor } from "@/lib/roles";
 
 export default function SubNav({ title, maxWidth = "max-w-4xl", right = null }) {
+  const { user } = useAuth();
+  const home = homeFor(user);
   return (
     <header className="sticky top-0 z-10 border-b border-border/70 bg-background/80 backdrop-blur">
       <div className={`mx-auto flex ${maxWidth} items-center justify-between px-6 py-4`}>
         <Link
-          to="/"
+          to={home.path}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 transition hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to practice
+          <ArrowLeft className="h-4 w-4" /> Back to {home.label}
         </Link>
         <span className="font-heading text-lg font-semibold tracking-tight text-foreground">
           {title}
