@@ -1,7 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');а
+const crypto = require('crypto');
 
 const { analyzePronunciation } = require('./azureSpeech'); // Укажите правильный путь к папке с сервисами, если он отличается
 const { generateFeedback } = require('./geminiFeedback');
