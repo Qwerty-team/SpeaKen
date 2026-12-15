@@ -13,41 +13,97 @@ const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const SCALES = ['100-point', 'ielts'];
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
 
-const MIGRATION = `
-  CREATE TABLE IF NOT EXISTS classes (
-    id            BIGSERIAL PRIMARY KEY,
-    instructor_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name          VARCHAR(100) NOT NULL,
-    level         VARCHAR(2),
-    join_code     VARCHAR(12) NOT NULL UNIQUE,
-    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+// Builds the migration as separate steps. Column types of foreign keys follow the real types of
+// users.id / practice_sessions.id in this database (they may be integer, bigint or uuid).
+function migrationSteps(userIdType, sessionIdType) {
+  const U = userIdType;
+  const S = sessionIdType;
+  return [
+    ['assignments table', `CREATE TABLE IF NOT EXISTS assignments (
+        id BIGSERIAL PRIMARY KEY,
+        instructor_id ${U} NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title VARCHAR(200) NOT NULL,
+        prompt_text TEXT NOT NULL,
+        max_duration_seconds INTEGER NOT NULL DEFAULT 180,
+        due_date TIMESTAMP,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`],
+    ['assignment_submissions table', `CREATE TABLE IF NOT EXISTS assignment_submissions (
+        id BIGSERIAL PRIMARY KEY,
+        assignment_id BIGINT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+        student_id ${U} NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`],
+    ['classes table', `CREATE TABLE IF NOT EXISTS classes (
+        id BIGSERIAL PRIMARY KEY,
+        instructor_id ${U} NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name VARCHAR(100) NOT NULL,
+        level VARCHAR(2),
+        join_code VARCHAR(12) NOT NULL UNIQUE,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`],
+    ['class_members table', `CREATE TABLE IF NOT EXISTS class_members (
+        class_id BIGINT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+        student_id ${U} NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (class_id, student_id))`],
+    ['user_known_words table', `CREATE TABLE IF NOT EXISTS user_known_words (
+        user_id ${U} NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        word_id VARCHAR(40) NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, word_id))`],
+    ['assignments.class_id', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS class_id BIGINT REFERENCES classes(id) ON DELETE CASCADE`],
+    ['assignments.level', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS level VARCHAR(2)`],
+    ['assignments.evaluation_scale', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS evaluation_scale VARCHAR(20) NOT NULL DEFAULT '100-point'`],
+    ['assignments.closed_at', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS closed_at TIMESTAMP`],
+    ['assignments.max_duration_seconds', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS max_duration_seconds INTEGER NOT NULL DEFAULT 180`],
+    ['assignments.due_date', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS due_date TIMESTAMP`],
+    ['assignments.created_at', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP`],
+    ['assignment_submissions.submitted_at', `ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP`],
+    ['assignment_submissions.session_id', `ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS session_id ${S} REFERENCES practice_sessions(id) ON DELETE SET NULL`],
+    ['assignment_submissions.teacher_score', `ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS teacher_score NUMERIC(5,2)`],
+    ['assignment_submissions.teacher_comment', `ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS teacher_comment TEXT`],
+    ['assignment_submissions.reviewed_at', `ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP`],
+    ['users.display_name', `ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(100)`],
+    ['index classes', `CREATE INDEX IF NOT EXISTS idx_classes_instructor ON classes(instructor_id)`],
+    ['index class_members', `CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id)`],
+    ['index assignments', `CREATE INDEX IF NOT EXISTS idx_assignments_class ON assignments(class_id)`],
+    ['index submissions', `CREATE INDEX IF NOT EXISTS idx_submissions_assignment ON assignment_submissions(assignment_id)`],
+  ];
+}
+
+async function columnType(pool, table, column) {
+  const { rows } = await pool.query(
+    `SELECT data_type FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2`,
+    [table, column]
   );
-  CREATE TABLE IF NOT EXISTS class_members (
-    class_id   BIGINT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
-    student_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    joined_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (class_id, student_id)
-  );
-  ALTER TABLE assignments ADD COLUMN IF NOT EXISTS class_id BIGINT REFERENCES classes(id) ON DELETE CASCADE;
-  ALTER TABLE assignments ADD COLUMN IF NOT EXISTS level VARCHAR(2);
-  ALTER TABLE assignments ADD COLUMN IF NOT EXISTS evaluation_scale VARCHAR(20) NOT NULL DEFAULT '100-point';
-  ALTER TABLE assignments ADD COLUMN IF NOT EXISTS closed_at TIMESTAMP;
-  ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS session_id BIGINT REFERENCES practice_sessions(id) ON DELETE SET NULL;
-  ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS teacher_score NUMERIC(5,2);
-  ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS teacher_comment TEXT;
-  ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP;
-  ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(100);
-  CREATE TABLE IF NOT EXISTS user_known_words (
-    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    word_id    VARCHAR(40) NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (user_id, word_id)
-  );
-  CREATE INDEX IF NOT EXISTS idx_classes_instructor ON classes(instructor_id);
-  CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id);
-  CREATE INDEX IF NOT EXISTS idx_assignments_class ON assignments(class_id);
-  CREATE INDEX IF NOT EXISTS idx_submissions_assignment ON assignment_submissions(assignment_id);
-`;
+  const t = rows[0]?.data_type;
+  if (t === 'integer') return 'INTEGER';
+  if (t === 'uuid') return 'UUID';
+  if (t === 'text' || t === 'character varying') return 'TEXT';
+  return 'BIGINT';
+}
+
+// Runs every step on its own, so one failure does not block the rest. Returns a report.
+async function migrate(pool) {
+  const report = { ok: [], failed: [] };
+  let userIdType = 'BIGINT';
+  let sessionIdType = 'BIGINT';
+  try {
+    userIdType = await columnType(pool, 'users', 'id');
+    sessionIdType = await columnType(pool, 'practice_sessions', 'id');
+  } catch (err) {
+    report.failed.push({ step: 'read column types', error: err.message });
+  }
+  report.types = { users_id: userIdType, practice_sessions_id: sessionIdType };
+  for (const [step, sql] of migrationSteps(userIdType, sessionIdType)) {
+    try {
+      await pool.query(sql);
+      report.ok.push(step);
+    } catch (err) {
+      report.failed.push({ step, error: err.message });
+    }
+  }
+  return report;
+}
 
 function newJoinCode() {
   const bytes = crypto.randomBytes(6);
@@ -94,10 +150,12 @@ function submissionStatus(row, dueDate) {
 module.exports = function classroomRoutes({ pool, requireAuth }) {
   const router = express.Router();
 
-  const ready = pool.query(MIGRATION).then(
-    () => console.log('✅ Classroom tables ready'),
-    (err) => console.error('❌ Classroom migration failed:', err.message)
-  );
+  let migrationReport = null;
+  const ready = migrate(pool).then((report) => {
+    migrationReport = report;
+    if (report.failed.length === 0) console.log('✅ Classroom tables ready');
+    else console.error('❌ Classroom migration problems:', JSON.stringify(report.failed));
+  });
 
   const wrap = (fn) => async (req, res) => {
     try {
@@ -105,9 +163,18 @@ module.exports = function classroomRoutes({ pool, requireAuth }) {
       await fn(req, res);
     } catch (err) {
       console.error(`❌ ${req.method} ${req.path}:`, err.message);
-      res.status(500).json({ error: 'Internal Server Error' });
+      // details help the team find the cause without server logs
+      res.status(500).json({ error: 'Internal Server Error', details: err.message });
     }
   };
+
+  // Open in the browser (while logged in) to see whether the database tables were created.
+  // ?retry=1 runs the migration again.
+  router.get('/api/classroom/status', requireAuth, async (req, res) => {
+    await ready;
+    if (req.query.retry) migrationReport = await migrate(pool);
+    res.json({ ready: migrationReport?.failed.length === 0, ...migrationReport });
+  });
 
   const requireRole = (...roles) => (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
