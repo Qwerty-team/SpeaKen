@@ -292,7 +292,7 @@ ${jsonSchemaBlock}
               temperature: 0.25,
             },
           }),
-          12000,
+          7500,
           model
         );
 
@@ -319,7 +319,7 @@ ${jsonSchemaBlock}
           break;
         }
 
-        const delay = 350 + Math.floor(Math.random() * 200);
+        const delay = 250 + Math.floor(Math.random() * 150);
         console.log(
           `Gemini temporary issue on ${model} (${status || 'timeout'}). Retry 1/1 in ${delay}ms`
         );
