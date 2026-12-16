@@ -1030,52 +1030,108 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       }
     }
 
-    // Первый блок: сохраняем транскрипт и предварительные оценки Azure
-    
-if (sessionId === null) {
-  console.error(
-    'Cannot save analysis: analyzePresentation received no session_id',
-    { audio_url, fileName }
-  );
+    if (sessionId === null) {
+      const { rows: openSessionRows } = await pool.query(
+        `SELECT id
+         FROM practice_sessions
+         WHERE user_id = $1
+           AND ($2::text IS NULL OR topic = $2)
+           AND status IN ('presentation', 'research')
+         ORDER BY updated_at DESC NULLS LAST, id DESC
+         LIMIT 1`,
+        [uid(req), topic || null]
+      );
 
-  return res.status(400).json({
-    error: 'Session ID is required. Create a practice session before analyzing.'
-  });
-}
+      if (openSessionRows[0]?.id) {
+        sessionId = openSessionRows[0].id;
+      }
+    }
 
-const { rows: updatedSessionRows } = await pool.query(
-  `UPDATE practice_sessions
-   SET
-     recording_url = $1,
-     transcript = $2,
-     fluency_score = $3,
-     pronunciation_score = $4,
-     speaking_duration_seconds = $5,
-     words_per_minute = $6,
-     evaluation_scale = $7,
-     status = 'completed',
-     updated_at = CURRENT_TIMESTAMP
-   WHERE id = $8 AND user_id = $9
-   RETURNING id`,
-  [
-    audio_url,
-    transcript,
-    initialFluency,
-    initialPron,
-    durationSec,
-    paceData.words_per_minute,
-    scale,
-    sessionId,
-    uid(req),
-  ]
-);
+    if (sessionId === null) {
+      const { rows: recentAnySession } = await pool.query(
+        `SELECT id
+         FROM practice_sessions
+         WHERE user_id = $1
+           AND session_date > NOW() - INTERVAL '30 minutes'
+         ORDER BY id DESC
+         LIMIT 1`,
+        [uid(req)]
+      );
 
-if (updatedSessionRows.length === 0) {
-  return res.status(404).json({
-    error: 'Practice session not found'
-  });
-}
+      if (recentAnySession[0]?.id) {
+        sessionId = recentAnySession[0].id;
+      }
+    }
 
+    if (sessionId !== null && !sessionRow) {
+      const { rows: foundSession } = await pool.query(
+        'SELECT * FROM practice_sessions WHERE id = $1 AND user_id = $2',
+        [sessionId, uid(req)]
+      );
+      sessionRow = foundSession[0] || null;
+    }
+
+    if (sessionId !== null) {
+      await pool.query(
+        `UPDATE practice_sessions
+         SET
+           recording_url = $1,
+           transcript = $2,
+           fluency_score = $3,
+           pronunciation_score = $4,
+           speaking_duration_seconds = $5,
+           words_per_minute = $6,
+           evaluation_scale = $7,
+           status = 'completed',
+           updated_at = CURRENT_TIMESTAMP
+         WHERE id = $8 AND user_id = $9`,
+        [
+          audio_url,
+          transcript,
+          initialFluency,
+          initialPron,
+          durationSec,
+          paceData.words_per_minute,
+          scale,
+          sessionId,
+          uid(req),
+        ]
+      );
+    } else {
+      const { rows: createdRows } = await pool.query(
+        `INSERT INTO practice_sessions (
+           user_id,
+           topic,
+           topic_guidance,
+           difficulty,
+           evaluation_scale,
+           recording_url,
+           transcript,
+           fluency_score,
+           pronunciation_score,
+           speaking_duration_seconds,
+           words_per_minute,
+           status
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'completed')
+         RETURNING id`,
+        [
+          uid(req),
+          resolvedTopic,
+          sessionRow?.topic_guidance || '',
+          resolvedLevel,
+          scale,
+          audio_url,
+          transcript,
+          initialFluency,
+          initialPron,
+          durationSec,
+          paceData.words_per_minute,
+        ]
+      );
+
+      sessionId = createdRows[0]?.id ?? null;
+    }
 
     // STEP 3: Analyze transcript using Gemini with reference study material from DB.
     let aiResult;
@@ -1370,6 +1426,23 @@ if (updatedSessionRows.length === 0) {
       }
     }
 
+    if (sessionId !== null) {
+      await pool.query(
+        `DELETE FROM practice_sessions
+         WHERE user_id = $1
+           AND id <> $2
+           AND (
+             recording_url = $3
+             OR regexp_replace(
+                  split_part(COALESCE(recording_url, ''), '?', 1),
+                  '^.*/',
+                  ''
+                ) = $4
+           )`,
+        [uid(req), sessionId, audio_url, fileName]
+      );
+    }
+
     console.log('Speaking analysis completed:', responseData);
 
     return res.json(responseData);
@@ -1606,7 +1679,6 @@ if (updatedSessionRows.length === 0) {
     })
   );
 
- 
   router.post(
     '/api/upload',
     requireAuth,
@@ -1645,7 +1717,6 @@ if (updatedSessionRows.length === 0) {
       });
     })
   );
-
 
   // A recording is private: only its author and the instructor who received it can open it.
   router.get('/uploads/:name', requireAuth, wrap(async (req, res) => {
