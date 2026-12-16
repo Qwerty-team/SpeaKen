@@ -5,6 +5,7 @@ const cors = require('cors');
 const { Pool } = require('pg');
 
 const app = express();
+app.set('trust proxy', 1);
 
 if (!process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET is not configured');
@@ -81,10 +82,10 @@ async function sendEmail({ to, subject, html }) {
     html,
   });
 
-    if (error) {
-      console.error('Resend error details:', error);
-      throw error;
-    }
+  if (error) {
+    console.error('Resend error details:', error);
+    throw error;
+  }
 
   return data;
 }
@@ -143,10 +144,71 @@ function readCookie(req, name) {
 const oauthCookieOptions = {
   httpOnly: true,
   secure: true,
-  sameSite: 'lax',
+  sameSite: 'none',
   path: '/',
   maxAge: 10 * 60 * 1000,
 };
+
+function sanitizeReturnTo(raw) {
+  if (typeof raw !== 'string') return '/';
+  try {
+    const decoded = decodeURIComponent(raw);
+    if (
+      decoded.startsWith('/') &&
+      !decoded.startsWith('//') &&
+      !decoded.includes('\\')
+    ) {
+      return decoded;
+    }
+  } catch {
+    // Ignore malformed URI encoding
+  }
+  return '/';
+}
+
+function createSignedOAuthState(returnTo) {
+  const nonce = crypto.randomBytes(16).toString('hex');
+  const exp = Date.now() + 10 * 60 * 1000;
+  const payload = Buffer.from(
+    JSON.stringify({ nonce, exp, returnTo }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', process.env.JWT_SECRET)
+    .update(payload)
+    .digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySignedOAuthState(stateToken) {
+  if (typeof stateToken !== 'string') return null;
+  const parts = stateToken.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', process.env.JWT_SECRET)
+    .update(payload)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed.exp !== 'number' || Date.now() > parsed.exp) {
+      return null;
+    }
+    return {
+      returnTo: sanitizeReturnTo(parsed.returnTo),
+    };
+  } catch {
+    return null;
+  }
+}
 
 app.get('/api/auth/google', (req, res) => {
   if (!googleOAuthClient) {
@@ -155,16 +217,8 @@ app.get('/api/auth/google', (req, res) => {
     });
   }
 
-  const state = crypto.randomBytes(32).toString('hex');
-
-  const requestedPath = req.query.returnTo;
-  const returnTo =
-    typeof requestedPath === 'string' &&
-    requestedPath.startsWith('/') &&
-    !requestedPath.startsWith('//') &&
-    !requestedPath.includes('\\')
-      ? requestedPath
-      : '/';
+  const returnTo = sanitizeReturnTo(req.query.returnTo);
+  const state = createSignedOAuthState(returnTo);
 
   res.cookie('speaken_oauth_state', state, oauthCookieOptions);
   res.cookie(
@@ -185,35 +239,36 @@ app.get('/api/auth/google', (req, res) => {
 app.get('/api/auth/google/callback', async (req, res) => {
   const stateCookie = readCookie(req, 'speaken_oauth_state');
   const returnCookie = readCookie(req, 'speaken_oauth_return');
+  const queryState = typeof req.query.state === 'string' ? req.query.state : '';
+  const verifiedState = verifySignedOAuthState(queryState);
+  const cookieMatchesQuery = Boolean(
+    stateCookie && queryState && queryState === stateCookie
+  );
 
-    console.log('OAuth state debug:', {
+  console.log('OAuth state debug:', {
     hasStateCookie: Boolean(stateCookie),
-    hasQueryState: typeof req.query.state === 'string',
-    stateMatches: Boolean(
-      stateCookie &&
-      typeof req.query.state === 'string' &&
-      req.query.state === stateCookie
-    ),
+    hasQueryState: Boolean(queryState),
+    stateMatches: cookieMatchesQuery || Boolean(verifiedState),
   });
 
   res.clearCookie('speaken_oauth_state', {
-    ...oauthCookieOptions,
-    maxAge: undefined,
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+    path: '/',
   });
   res.clearCookie('speaken_oauth_return', {
-    ...oauthCookieOptions,
-    maxAge: undefined,
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+    path: '/',
   });
 
   if (!googleOAuthClient) {
     return res.status(503).send('Google login is not configured');
   }
 
-  if (
-    typeof req.query.state !== 'string' ||
-    !stateCookie ||
-    req.query.state !== stateCookie
-  ) {
+  if (!verifiedState && !cookieMatchesQuery) {
     return res.status(400).send('Invalid OAuth state. Please try again.');
   }
 
@@ -285,22 +340,23 @@ app.get('/api/auth/google/callback', async (req, res) => {
       const randomPassword = crypto.randomBytes(32).toString('hex');
       const passwordHash = await bcrypt.hash(randomPassword, 12);
 
-     result = await pool.query(
-      `INSERT INTO users (
-        username,
-        email,
-        password_hash,
-        role,
-        email_verified,
-        email_verified_at
-      )
-      VALUES ($1, $2, $3, 'STUDENT', TRUE, NOW())
-      RETURNING id, email, username, role, created_at`,
-      [username, email, passwordHash]
-    );
+      result = await pool.query(
+        `INSERT INTO users (
+          username,
+          email,
+          password_hash,
+          role,
+          email_verified,
+          email_verified_at
+        )
+        VALUES ($1, $2, $3, 'STUDENT', TRUE, NOW())
+        RETURNING id, email, username, role, created_at`,
+        [username, email, passwordHash]
+      );
 
       user = result.rows[0];
     }
+
     if (user) {
       await pool.query(
         `UPDATE users
@@ -310,24 +366,10 @@ app.get('/api/auth/google/callback', async (req, res) => {
         [user.id]
       );
     }
-    
+
     setAuthCookie(res, user);
 
-    let returnTo = '/';
-    if (returnCookie) {
-      try {
-        const decoded = decodeURIComponent(returnCookie);
-        if (
-          decoded.startsWith('/') &&
-          !decoded.startsWith('//') &&
-          !decoded.includes('\\')
-        ) {
-          returnTo = decoded;
-        }
-      } catch {
-        // Оставляем безопасный адрес по умолчанию.
-      }
-    }
+    const returnTo = verifiedState?.returnTo || sanitizeReturnTo(returnCookie);
 
     return res.redirect(`${frontendUrl}${returnTo}`);
   } catch (err) {
@@ -567,7 +609,6 @@ app.get('/api/auth/verify-email', async (req, res) => {
   }
 });
 
-
 app.post('/api/auth/forgot-password', async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
 
@@ -664,7 +705,6 @@ app.post('/api/auth/forgot-password', async (req, res) => {
   }
 });
 
-
 app.post('/api/auth/reset-password', async (req, res) => {
   const token = String(req.body.token || '');
   const password = req.body.password;
@@ -754,7 +794,6 @@ app.post('/api/auth/reset-password', async (req, res) => {
   }
 });
 
-
 app.post('/api/auth/login', async (req, res) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
@@ -781,14 +820,6 @@ app.post('/api/auth/login', async (req, res) => {
         error: 'Invalid email or password',
       });
     }
-
-        /*
-    if (!user.email_verified) {
-      return res.status(403).json({
-        message: 'Please verify your email before logging in.'
-      });
-    }
-    */
 
     setAuthCookie(res, user);
 
