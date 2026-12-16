@@ -3,14 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   RadarChart, PolarGrid, PolarAngleAxis, Radar, ResponsiveContainer,
 } from "recharts";
-import {
-  Sparkles,
-  Quote,
-  Lightbulb,
-  RotateCcw,
-  History as HistoryIcon,
-  Download,
-} from "lucide-react";
+import { Sparkles, Quote, Lightbulb, RotateCcw, History as HistoryIcon, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { scoreTextColor } from "@/lib/scoreColor";
 
@@ -18,14 +11,13 @@ function downloadTextSummary(evaluation, session) {
   const lines = [
     `SpeaKen — session summary`,
     `Topic: ${session?.topic || ""}`,
-    `Scale: ${evaluation.scale || "100-point"}`,
+    `Scale: ${evaluation.scale}`,
     "",
-    evaluation.feedback_summary || evaluation.summary || "",
+    evaluation.summary || "",
     "",
     "Recommendations:",
     ...(evaluation.improvements || []).map((r) => `- ${r}`),
   ];
-
   const blob = new Blob([lines.join("\n")], { type: "text/plain" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -83,7 +75,6 @@ function BreakdownIelts({ evaluation }) {
     ["Grammatical Range & Accuracy", evaluation.grammar_score],
     ["Pronunciation", evaluation.pronunciation_score],
   ];
-
   return (
     <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
       <h3 className="mb-4 text-sm font-semibold text-foreground">Band breakdown</h3>
