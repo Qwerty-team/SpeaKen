@@ -319,7 +319,7 @@ ${jsonSchemaBlock}
           break;
         }
 
-        const delay = 250 + Math.floor(Math.random() * 150);
+        const delay = 1000 + Math.floor(Math.random() * 500);
         console.log(
           `Gemini temporary issue on ${model} (${status || 'timeout'}). Retry 1/1 in ${delay}ms`
         );
