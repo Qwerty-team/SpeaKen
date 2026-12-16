@@ -1007,6 +1007,30 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         ? roundToHalfBand((clampedPron100 / 100) * 9)
         : null;
 
+    if (sessionId === null) {
+      const { rows: existingByAudio } = await pool.query(
+        `SELECT id
+         FROM practice_sessions
+         WHERE user_id = $1
+           AND (
+             recording_url = $2
+             OR regexp_replace(
+                  split_part(COALESCE(recording_url, ''), '?', 1),
+                  '^.*/',
+                  ''
+                ) = $3
+           )
+         ORDER BY updated_at DESC NULLS LAST, id DESC
+         LIMIT 1`,
+        [uid(req), audio_url, fileName]
+      );
+
+      if (existingByAudio[0]?.id) {
+        sessionId = existingByAudio[0].id;
+      }
+    }
+
+    // Первый блок: сохраняем транскрипт и предварительные оценки Azure
     if (sessionId !== null) {
       await pool.query(
         `UPDATE practice_sessions
