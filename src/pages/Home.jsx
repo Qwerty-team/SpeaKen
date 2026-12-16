@@ -75,6 +75,7 @@ export default function Home() {
       const file_url = upload.file_url;
 
       const evalData = await api.functions.analyzePresentation({
+        session_id: session.id,
         audio_url: file_url,
         language: session.language,
         topic: session.topic,
