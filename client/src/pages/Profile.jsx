@@ -7,7 +7,7 @@ import SubNav from "@/components/SubNav";
 import ProgressStats from "@/components/profile/ProgressStats";
 import VocabularyProgress from "@/components/profile/VocabularyProgress";
 import JoinClass from "@/components/profile/JoinClass";
-import { isStudent } from "@/lib/roles";
+import { ROLES, isStudent, roleOf } from "@/lib/roles";
 import { useAuth } from "@/context/Auth";
 import Achievements from "@/components/profile/Achievements";
 import RecentActivity from "@/components/profile/RecentActivity";
@@ -117,7 +117,7 @@ export default function Profile() {
             <div className="flex-1 text-center sm:text-left">
               <h1 className="font-heading text-2xl font-semibold text-foreground">{displayName}</h1>
               {hasName && <p className="text-sm text-stone-400">{user.email}</p>}
-              {!hasName && !isStudent(user) && (
+              {!hasName && roleOf(user) === ROLES.INSTRUCTOR && (
                 <p className="mt-1 text-sm font-medium text-amber-700">
                   Add your name — students see it on their assignments.
                 </p>
@@ -150,7 +150,7 @@ export default function Profile() {
         onOpenChange={setEditing}
         user={user}
         onSaved={handleUpdate}
-        nameHint={isStudent(user) ? "Optional." : "Students see this name on assignments, e.g. “Ms. Aigerim Bekova”."}
+        nameHint={roleOf(user) === ROLES.INSTRUCTOR ? "Students see this name on assignments, e.g. “Ms. Aigerim Bekova”." : "Optional."}
       />
     </div>
   );
