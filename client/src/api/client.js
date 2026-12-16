@@ -182,6 +182,10 @@ export const api = {
       }
       return request(`/api/sessions/${id}`, { method: "PATCH", body: data });
     },
+    get(id) {
+      if (isLocalMode()) return Promise.resolve(loadLocalSessions().find((s) => s.id === id) || null);
+      return request(`/api/sessions/${id}`);
+    },
   },
 
   functions: {

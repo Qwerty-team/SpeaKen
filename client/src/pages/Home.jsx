@@ -10,6 +10,35 @@ import ResearchPhase from "@/components/practice/ResearchPhase";
 import PresentationPhase from "@/components/practice/PresentationPhase";
 import EvaluationResults from "@/components/practice/EvaluationResults";
 
+// Netlify stops waiting for the server after ~26 s and answers 504, but the server keeps
+// analysing and saves the result into the session. So on a timeout we wait for it.
+const isTimeout = (e) => /\((502|503|504)\)|Failed to fetch|NetworkError|Load failed/i.test(e?.message || "");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function analyzeAndWait(payload, sessionId, onWaiting) {
+  try {
+    return await api.functions.analyzePresentation(payload);
+  } catch (e) {
+    if (!isTimeout(e) || !sessionId) throw e;
+  }
+  onWaiting?.();
+  const deadline = Date.now() + 3 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await sleep(8000);
+    let s = null;
+    try {
+      s = await api.sessions.get(sessionId);
+    } catch {
+      continue; // server busy — try again
+    }
+    if (s?.transcript && s?.feedback_summary) {
+      // Finished: asking again returns the saved analysis immediately.
+      return api.functions.analyzePresentation(payload);
+    }
+  }
+  throw new Error("The analysis is taking too long.");
+}
+
 const LEVEL_TO_DIFFICULTY = { A1: "beginner", A2: "beginner", B1: "intermediate", B2: "intermediate", C1: "advanced", C2: "advanced" };
 
 // Shown instead of the practice setup when the student opens an assignment.
@@ -51,6 +80,7 @@ export default function Home() {
   const [evaluation, setEvaluation] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [notice, setNotice] = useState(null);
   const [takeKey, setTakeKey] = useState(0); // bump to restart the camera for a new recording
   const [error, setError] = useState(null);
 
@@ -75,7 +105,6 @@ export default function Home() {
   const handleStartAssignment = async () => {
     setGenerating(true);
     setError(null);
-    seccion_id:seccion_id;
     try {
       const created = await api.sessions.create({
         language: "English",
@@ -170,22 +199,33 @@ export default function Home() {
   const handleComplete = async (audioBlob, durationSeconds) => {
     setAnalyzing(true);
     setError(null);
+    setNotice(null);
     try {
       const upload = await api.uploadFile(audioBlob);
       const file_url = upload.file_url;
 
-      const evalData = await api.functions.analyzePresentation({
-        audio_url: file_url,
-        language: session.language,
-        topic: session.topic,
-        speaking_duration_seconds: durationSeconds,
-        evaluation_scale: session.evaluation_scale,
-      });
+      const evalData = await analyzeAndWait(
+        {
+          audio_url: file_url,
+          session_id: session.id,
+          language: session.language,
+          topic: session.topic,
+          difficulty: session.difficulty,
+          speaking_duration_seconds: durationSeconds,
+          evaluation_scale: session.evaluation_scale,
+        },
+        session.id,
+        () => setNotice("The analysis is taking a bit longer than usual. Please wait, it is still working — don't close the page.")
+      );
       if (evalData.error) throw new Error(evalData.error);
 
       setEvaluation(evalData);
 
-      await api.sessions.update(session.id, {
+      // The server may answer with the session where this recording was already saved.
+      const sessionId = evalData.session_id || session.id;
+      if (String(sessionId) !== String(session.id)) setSession((s) => ({ ...s, id: sessionId }));
+
+      await api.sessions.update(sessionId, {
         status: "completed",
         recording_url: file_url,
         transcript: evalData.transcript,
@@ -206,7 +246,7 @@ export default function Home() {
 
       setStage("results");
       window.dispatchEvent(new Event("speaken:progress-changed")); // streak in the top bar
-      if (assignment) submitToTeacher(session.id);
+      if (assignment) submitToTeacher(sessionId);
     } catch (e) {
       const msg = e.message || "";
       setError(
@@ -216,6 +256,7 @@ export default function Home() {
       );
     } finally {
       setAnalyzing(false);
+      setNotice(null);
     }
   };
 
@@ -234,6 +275,11 @@ export default function Home() {
     <div className="min-h-screen">
       <TopNav />
 
+      {notice && (
+        <div className="mx-auto mt-4 max-w-2xl px-6">
+          <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-stone-600">{notice}</div>
+        </div>
+      )}
       {error && (
         <div className="mx-auto mt-4 max-w-2xl px-6">
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
