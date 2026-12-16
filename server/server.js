@@ -32,7 +32,8 @@ const googleOAuthClient =
       )
     : null;
 
-const frontendUrl = 'https://speakken.netlify.app';
+const frontendUrl =
+  process.env.FRONTEND_URL || 'https://speakkenn.netlify.app';
 
 app.use(cors({
   origin: [
@@ -40,6 +41,7 @@ app.use(cors({
     'http://127.0.0.1:5173',
     'http://localhost:5174',
     'http://127.0.0.1:5174',
+    'https://speakkenn.netlify.app',
     'https://speakken.netlify.app'
   ],
   credentials: true
