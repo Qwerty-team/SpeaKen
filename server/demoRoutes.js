@@ -489,13 +489,16 @@ router.post('/api/functions/analyzePresentation', requireAuth, wrap(async (req, 
     );
 
     const readySession = matchingSessions.find((row) => {
-      const summary = String(row.feedback_summary || '');
       const hasScores =
         row.overall_score !== null ||
         row.overall_band !== null ||
         row.content_score !== null ||
+        row.fluency_score !== null ||
+        row.grammar_score !== null ||
+        row.vocabulary_score !== null ||
         (Array.isArray(row.strengths) && row.strengths.length > 0);
-      return hasScores && !summary.startsWith(FALLBACK_SUMMARY_PREFIX);
+    
+      return hasScores;
     });
 
     if (readySession) {
