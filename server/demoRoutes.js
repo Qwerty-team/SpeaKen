@@ -1622,41 +1622,46 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     })
   );
 
+ 
   router.post(
     '/api/upload',
     requireAuth,
-    express.raw({
-      type: 'multipart/form-data',
-      limit: '100mb',
-    }),
+    express.raw({ type: 'multipart/form-data', limit: '100mb' }),
     wrap(async (req, res) => {
       if (!Buffer.isBuffer(req.body)) {
-        return res.status(400).json({
-          error: 'Expected multipart/form-data',
-        });
+        return res.status(400).json({ error: 'Expected multipart/form-data' });
       }
 
-      const file = extractFile(
-        req.body,
-        req.headers['content-type']
-      );
+      const file = extractFile(req.body, req.headers['content-type']);
 
       if (!file || file.data.length === 0) {
-        return res.status(400).json({
-          error: 'No file uploaded',
-        });
+        return res.status(400).json({ error: 'No file uploaded' });
       }
 
-      const name =
-        `u${uid(req)}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${MIME_EXT[file.contentType] || '.webm'}`;
+      // Создаём постоянное имя на основе содержимого файла.
+      // Одинаковое аудио у одного пользователя получит одинаковое имя.
+      const hash = crypto
+        .createHash('sha256')
+        .update(file.data)
+        .digest('hex');
 
-      fs.writeFileSync(path.join(UPLOAD_DIR, name), file.data);
+      const extension = MIME_EXT[file.contentType] || '.webm';
+      const name = `u${uid(req)}-${hash}${extension}`;
+      const filePath = path.join(UPLOAD_DIR, name);
+
+      // Записываем файл, только если его ещё нет.
+      if (!fs.existsSync(filePath)) {
+        fs.writeFileSync(filePath, file.data);
+      }
+
+      console.log(`Uploaded recording: ${name}`);
 
       res.status(201).json({
-        file_url: `/uploads/${name}`,
+        file_url: `/uploads/${name}`
       });
     })
   );
+
 
   // A recording is private: only its author and the instructor who received it can open it.
   router.get('/uploads/:name', requireAuth, wrap(async (req, res) => {
