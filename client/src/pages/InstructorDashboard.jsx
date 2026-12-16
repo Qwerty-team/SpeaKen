@@ -261,10 +261,6 @@ function SubmissionReview({ submissionId, onBack, onSaved }) {
               ))}
             </div>
             {sub.feedback_summary && <p className="mt-3 text-sm leading-relaxed text-stone-600">{sub.feedback_summary}</p>}
-            <h3 className="mb-1 mt-4 text-sm font-semibold text-foreground">Transcript</h3>
-            <p className="max-h-48 overflow-y-auto rounded-xl bg-muted px-3 py-2 text-sm italic text-stone-600">
-              {sub.transcript || "No speech was recognised."}
-            </p>
           </div>
 
           <div>
