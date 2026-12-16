@@ -50,6 +50,19 @@ function migrationSteps(userIdType, sessionIdType) {
         word_id VARCHAR(40) NOT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (user_id, word_id))`],
+    // Older databases created word_id as a number; the app stores codes like 'en-a1-2'.
+    ['user_known_words.word_id: drop foreign key', `DO $$
+        DECLARE c text;
+        BEGIN
+          FOR c IN
+            SELECT con.conname FROM pg_constraint con
+              JOIN pg_attribute att ON att.attrelid = con.conrelid AND att.attnum = ANY (con.conkey)
+             WHERE con.conrelid = 'user_known_words'::regclass AND con.contype = 'f' AND att.attname = 'word_id'
+          LOOP
+            EXECUTE format('ALTER TABLE user_known_words DROP CONSTRAINT %I', c);
+          END LOOP;
+        END $$`],
+    ['user_known_words.word_id: text', `ALTER TABLE user_known_words ALTER COLUMN word_id TYPE VARCHAR(40) USING word_id::text`],
     ['assignments.class_id', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS class_id BIGINT REFERENCES classes(id) ON DELETE CASCADE`],
     ['assignments.level', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS level VARCHAR(2)`],
     ['assignments.evaluation_scale', `ALTER TABLE assignments ADD COLUMN IF NOT EXISTS evaluation_scale VARCHAR(20) NOT NULL DEFAULT '100-point'`],
