@@ -4,7 +4,7 @@
 **Review date:** 2026-12-15  
 **Team:** QWERTY  
 **Product:** AI-assisted English speaking practice platform  
-**Production frontend:** https://speakken.netlify.app/
+**Production frontend:** https://speakkenn.netlify.app/
 
 > This SRS records the team's completed MVP3 Beta scope and the production functional test outcomes confirmed by the Project Manager. Functional statuses are aligned with [MVP3 production test cases](docs/qa/test-cases.md) and current GitHub defect records.
 
