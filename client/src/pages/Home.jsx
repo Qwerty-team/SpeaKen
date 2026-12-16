@@ -75,6 +75,7 @@ export default function Home() {
   const handleStartAssignment = async () => {
     setGenerating(true);
     setError(null);
+    seccion_id:seccion_id;
     try {
       const created = await api.sessions.create({
         language: "English",
