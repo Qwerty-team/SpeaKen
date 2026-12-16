@@ -1031,67 +1031,51 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     }
 
     // Первый блок: сохраняем транскрипт и предварительные оценки Azure
-    if (sessionId !== null) {
-      await pool.query(
-        `UPDATE practice_sessions
-         SET
-           recording_url = $1,
-           transcript = $2,
-           fluency_score = $3,
-           pronunciation_score = $4,
-           speaking_duration_seconds = $5,
-           words_per_minute = $6,
-           evaluation_scale = $7,
-           status = 'completed',
-           updated_at = CURRENT_TIMESTAMP
-         WHERE id = $8 AND user_id = $9`,
-        [
-          audio_url,
-          transcript,
-          initialFluency,
-          initialPron,
-          durationSec,
-          paceData.words_per_minute,
-          scale,
-          sessionId,
-          uid(req),
-        ]
-      );
-    } else {
-      const { rows: createdRows } = await pool.query(
-        `INSERT INTO practice_sessions (
-           user_id,
-           topic,
-           topic_guidance,
-           difficulty,
-           evaluation_scale,
-           recording_url,
-           transcript,
-           fluency_score,
-           pronunciation_score,
-           speaking_duration_seconds,
-           words_per_minute,
-           status
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'completed')
-         RETURNING id`,
-        [
-          uid(req),
-          resolvedTopic,
-          sessionRow?.topic_guidance || '',
-          resolvedLevel,
-          scale,
-          audio_url,
-          transcript,
-          initialFluency,
-          initialPron,
-          durationSec,
-          paceData.words_per_minute,
-        ]
-      );
+    
+if (sessionId === null) {
+  console.error(
+    'Cannot save analysis: analyzePresentation received no session_id',
+    { audio_url, fileName }
+  );
 
-      sessionId = createdRows[0]?.id ?? null;
-    }
+  return res.status(400).json({
+    error: 'Session ID is required. Create a practice session before analyzing.'
+  });
+}
+
+const { rows: updatedSessionRows } = await pool.query(
+  `UPDATE practice_sessions
+   SET
+     recording_url = $1,
+     transcript = $2,
+     fluency_score = $3,
+     pronunciation_score = $4,
+     speaking_duration_seconds = $5,
+     words_per_minute = $6,
+     evaluation_scale = $7,
+     status = 'completed',
+     updated_at = CURRENT_TIMESTAMP
+   WHERE id = $8 AND user_id = $9
+   RETURNING id`,
+  [
+    audio_url,
+    transcript,
+    initialFluency,
+    initialPron,
+    durationSec,
+    paceData.words_per_minute,
+    scale,
+    sessionId,
+    uid(req),
+  ]
+);
+
+if (updatedSessionRows.length === 0) {
+  return res.status(404).json({
+    error: 'Practice session not found'
+  });
+}
+
 
     // STEP 3: Analyze transcript using Gemini with reference study material from DB.
     let aiResult;
