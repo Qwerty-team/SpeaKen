@@ -682,9 +682,6 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     const FALLBACK_SUMMARY_PREFIX =
       'Speech recognition and fluency assessment completed via Azure. Detailed AI coaching feedback is temporarily unavailable';
 
-    // Calculate a hash of the current audio.
-    // This allows us to recognize the same recording even if it was uploaded again
-    // and received a different filename.
     const currentAudioHash = getFileHash(filePath);
 
     // First, find saved analyses belonging to this user.
@@ -710,8 +707,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       [uid(req), audio_url, fileName, sessionId]
     );
 
-    // If URL matching did not find the original recording,
-    // compare file hashes with previous recordings of this user.
+    // Compare file hashes with previous recordings of this user so re-uploads
+    // or retries still match the existing analysis without creating duplicates.
     let hashMatchedSession = null;
 
     if (currentAudioHash) {
@@ -740,10 +737,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
         const previousFilePath = path.join(UPLOAD_DIR, previousFileName);
         const previousOwner = recordingOwner(previousFileName);
 
-        if (
-          previousOwner &&
-          previousOwner !== String(uid(req))
-        ) {
+        if (previousOwner && previousOwner !== String(uid(req))) {
           continue;
         }
 
@@ -785,7 +779,8 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       return hasScores && hasSavedFeedback && !isFallback;
     });
 
-    // A saved analysis exists: return it instead of calling Azure and Gemini.
+    // A saved analysis exists: return it without calling Azure/Gemini
+    // and without creating a duplicate session in history.
     if (readySession) {
       const cachedDuration =
         durationSec ?? readySession.speaking_duration_seconds;
@@ -810,58 +805,19 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
       const parsedStrengths = parseJsonArray(readySession.strengths);
       const parsedImprovements = parseJsonArray(readySession.improvements);
 
-      const targetSessionId = sessionId ?? readySession.id;
-
-      // If the frontend created a new session for the same recording,
-      // copy the saved analysis into that new session.
+      // If a separate empty/duplicate session was passed in for the same recording,
+      // remove that duplicate row and return the existing readySession.id.
       if (
         sessionId !== null &&
         Number(sessionId) !== Number(readySession.id)
       ) {
         await pool.query(
-          `UPDATE practice_sessions
-           SET
-             recording_url = $1,
-             transcript = $2,
-             overall_score = $3,
-             overall_band = $4,
-             content_score = $5,
-             fluency_score = $6,
-             vocabulary_score = $7,
-             grammar_score = $8,
-             pronunciation_score = $9,
-             feedback_summary = $10,
-             strengths = $11,
-             improvements = $12,
-             filler_words_notes = $13,
-             speaking_duration_seconds = $14,
-             words_per_minute = $15,
-             evaluation_scale = $16,
-             status = 'completed',
-             updated_at = CURRENT_TIMESTAMP
-           WHERE id = $17 AND user_id = $18`,
-          [
-            audio_url,
-            readySession.transcript,
-            readySession.overall_score,
-            readySession.overall_band,
-            readySession.content_score,
-            readySession.fluency_score,
-            readySession.vocabulary_score,
-            readySession.grammar_score,
-            readySession.pronunciation_score,
-            readySession.feedback_summary,
-            JSON.stringify(parsedStrengths),
-            JSON.stringify(parsedImprovements),
-            readySession.filler_words_notes || '',
-            cachedDuration,
-            paceData.words_per_minute,
-            cachedScale,
-            sessionId,
-            uid(req),
-          ]
+          'DELETE FROM practice_sessions WHERE id = $1 AND user_id = $2',
+          [sessionId, uid(req)]
         );
       }
+
+      const targetSessionId = readySession.id;
 
       const cachedPayload = {
         session_id: targetSessionId ? String(targetSessionId) : null,
@@ -1168,7 +1124,7 @@ module.exports = function demoRoutes({ pool, requireAuth }) {
     }
 
     console.log(
-      `Gemini feedback finished in ${Date.now() - geminiStart}ms (total ${Date.now() - startedAt}ms)`
+      `Gemini feedback finished in ${geminiStart ? Date.now() - geminiStart : 0}ms (total ${Date.now() - startedAt}ms)`
     );
 
     let responseData;
