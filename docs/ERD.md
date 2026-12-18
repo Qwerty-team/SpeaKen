@@ -1,6 +1,6 @@
 # SpeaKen — Entity-Relationship Diagram
 
-The diagram shows all tables of the SpeaKen PostgreSQL database, their columns and the relationships between them.
+The diagram shows all 18 tables of the SpeaKen PostgreSQL database (`public` schema), their columns and the relationships between them.
 It is generated from [`db/schema.sql`](../db/schema.sql). PK = primary key, FK = foreign key, UK = unique.
 
 ![SpeaKen ERD](erd.png)
@@ -18,6 +18,7 @@ erDiagram
   users ||--o{ user_known_words : "learns"
   users ||--o{ password_reset_tokens : "resets password"
   users ||--o{ email_verification_tokens : "confirms e-mail"
+  users ||--o{ refresh_tokens : "holds session"
   users ||--o{ classes : "teaches"
   classes ||--o{ class_members : "has"
   users ||--o{ class_members : "joins"
@@ -26,6 +27,13 @@ erDiagram
   assignments ||--o{ assignment_submissions : "collects"
   users ||--o{ assignment_submissions : "submits"
   practice_sessions |o--o{ assignment_submissions : "is handed in as"
+  practice_sessions ||--o{ audio_recordings : "records"
+  audio_recordings ||--o{ ai_feedback : "evaluated by"
+  audio_recordings |o--o{ assignment_submissions : "attaches"
+  assignment_submissions ||--o{ manual_feedback : "receives"
+  users |o--o{ manual_feedback : "reviews"
+  vocabulary_collections ||--o{ vocabulary_words : "contains"
+  users ||--o{ student_analytics : "tracks"
 
   users {
     bigint id PK
@@ -41,6 +49,28 @@ erDiagram
     text avatar_url
     varchar language
     timestamp created_at
+  }
+  refresh_tokens {
+    bigint id PK
+    bigint user_id FK
+    varchar token
+    timestamp expires_at
+    timestamp created_at
+  }
+  email_verification_tokens {
+    bigint id PK
+    bigint user_id FK
+    varchar token_hash UK
+    timestamptz expires_at
+    timestamptz created_at
+  }
+  password_reset_tokens {
+    bigint id PK
+    bigint user_id FK
+    varchar token_hash UK
+    timestamptz expires_at
+    timestamptz used_at
+    timestamptz created_at
   }
   topics {
     bigint id PK
@@ -78,31 +108,60 @@ erDiagram
     numeric vocabulary_score
     numeric pronunciation_score
     int words_per_minute
+    text feedback
     text feedback_summary
     jsonb strengths
     jsonb improvements
     text filler_words_notes
     timestamp updated_at
   }
+  audio_recordings {
+    bigint id PK
+    bigint session_id FK "nullable"
+    varchar audio_url
+    text transcript
+    int wpm_rate
+    int grammar_score
+    int pronunciation_score
+    jsonb ai_feedback_json
+    timestamp created_at
+  }
+  ai_feedback {
+    bigint id PK
+    bigint audio_recording_id FK
+    text transcript
+    numeric azure_pronunciation_score
+    numeric azure_accuracy_score
+    numeric azure_fluency_score
+    numeric azure_completeness_score
+    numeric gemini_grammar_score
+    numeric gemini_vocabulary_score
+    numeric gemini_content_score
+    text gemini_feedback
+    text final_feedback
+    timestamp created_at
+  }
+  vocabulary_collections {
+    bigint id PK
+    varchar title
+    text description
+    varchar season
+    varchar level
+    timestamp created_at
+  }
+  vocabulary_words {
+    bigint id PK
+    bigint collection_id FK
+    varchar word
+    text definition
+    text example_sentence
+    text pronunciation
+    timestamp created_at
+  }
   user_known_words {
     bigint user_id PK, FK
     varchar word_id PK "e.g. en-a1-2"
     timestamp created_at
-  }
-  password_reset_tokens {
-    bigint id PK
-    bigint user_id FK
-    varchar token_hash UK
-    timestamptz expires_at
-    timestamptz used_at
-    timestamptz created_at
-  }
-  email_verification_tokens {
-    bigint id PK
-    bigint user_id FK
-    varchar token_hash UK
-    timestamptz expires_at
-    timestamptz created_at
   }
   classes {
     bigint id PK
@@ -135,10 +194,38 @@ erDiagram
     bigint assignment_id FK
     bigint student_id FK
     bigint session_id FK "nullable"
+    bigint audio_recording_id FK "nullable"
     timestamp submitted_at
     numeric teacher_score
     text teacher_comment
     timestamp reviewed_at
+  }
+  manual_feedback {
+    bigint id PK
+    bigint submission_id FK
+    bigint instructor_id FK "nullable"
+    text comment_text
+    timestamp created_at
+  }
+  student_analytics {
+    bigint id PK
+    bigint student_id FK
+    numeric avg_grammar_score
+    numeric avg_pronunciation_score
+    int avg_wpm
+    int total_practice_minutes
+    date recorded_date
+  }
+  video_advertisements {
+    bigint id PK
+    varchar title
+    text description
+    text video_url
+    text thumbnail_url
+    boolean is_active
+    timestamp start_date
+    timestamp end_date
+    timestamp created_at
   }
 ```
 
@@ -146,18 +233,26 @@ erDiagram
 
 | Entity | Comment |
 |---|---|
-| users | All roles in one table. `role` is STUDENT, INSTRUCTOR or SYSTEM_ADMINISTRATOR. Only a bcrypt hash of the password is stored. |
-| topics | Speaking topics with category and difficulty. Key facts and vocabulary are stored as JSON lists. |
-| practice_sessions | The central entity: one row is one attempt with the recording, transcript, scores, words per minute and feedback. A session has either `overall_score` (0–100) or `overall_band` (0–9), depending on `evaluation_scale`. |
-| user_known_words | Words a student marked as known. The words themselves live in the client code (`client/src/data/vocabulary.js`). |
-| password_reset_tokens, email_verification_tokens | Only a hash of each token is stored, with its expiry time. |
-| classes | A group of one instructor. `join_code` is unique; students use it to join. |
-| class_members | Many-to-many link between students and classes. The composite key prevents joining twice. |
-| assignments | A speaking task for one class. A filled `closed_at` means the task no longer accepts work. |
-| assignment_submissions | Links an assignment to a finished practice session, so homework uses the same recording and analysis as free practice. The teacher's score is stored apart from the automatic score. |
+| users | All roles in one table. `role` is STUDENT, INSTRUCTOR or SYSTEM_ADMINISTRATOR. Only a password hash is stored. |
+| refresh_tokens | Refresh tokens used to renew sessions. |
+| email_verification_tokens, password_reset_tokens | Only token hashes are stored, along with expiry timestamps. |
+| topics | Speaking topics with category, difficulty, reading text, key facts and vocabulary. |
+| practice_sessions | Central practice entity: one row is one attempt with recording metadata, transcript, scores, WPM and feedback. |
+| audio_recordings | Stored audio records linked to practice sessions, including WPM, scores and AI feedback JSON. |
+| ai_feedback | Detailed pronunciation (Azure) and content/grammar (Gemini) evaluation per audio recording. |
+| vocabulary_collections, vocabulary_words | Curated vocabulary sets and individual words with definitions, examples and pronunciations. |
+| user_known_words | Words a student marked as known. |
+| classes | A group owned by one instructor with a unique `join_code`. |
+| class_members | Many-to-many link between students and classes. |
+| assignments | Speaking tasks assigned to a class. Non-null `closed_at` closes submissions. |
+| assignment_submissions | Links an assignment submission to a student, optional practice session, optional audio recording and instructor review fields. |
+| manual_feedback | Written instructor comments attached to an assignment submission. |
+| student_analytics | Aggregated student progress snapshots over time. |
+| video_advertisements | Promotional/tutorial video entries with active status and date range. |
 
 ## Integrity rules
 
-- Deleting a user deletes their sessions, classes, memberships and submissions (`ON DELETE CASCADE`).
-- Deleting a topic or a session keeps the linked session or submission and clears the link (`ON DELETE SET NULL`).
+- Deleting a user cascades to their tokens, sessions, memberships, submissions and analytics (`ON DELETE CASCADE`).
+- Deleting a topic clears `practice_sessions.topic_id`; deleting a session clears `assignment_submissions.session_id`; deleting an audio recording clears `assignment_submissions.audio_recording_id` (`ON DELETE SET NULL`).
+- Deleting an instructor on `manual_feedback` sets `instructor_id` to `NULL` (`ON DELETE SET NULL`).
 - `users.email`, `users.username` and `classes.join_code` are unique.
