@@ -21,6 +21,14 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS language VARCHAR(50) DEFAULT 'English';
 
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token VARCHAR(255) NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS email_verification_tokens (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -78,10 +86,59 @@ ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS grammar_score NUMERIC(5,2
 ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS vocabulary_score NUMERIC(5,2);
 ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS pronunciation_score NUMERIC(5,2);
 ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS words_per_minute INTEGER;
+ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS feedback TEXT;
 ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS feedback_summary TEXT;
 ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS strengths JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS improvements JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS filler_words_notes TEXT;
+
+CREATE TABLE IF NOT EXISTS audio_recordings (
+    id BIGSERIAL PRIMARY KEY,
+    session_id BIGINT REFERENCES practice_sessions(id) ON DELETE CASCADE,
+    audio_url VARCHAR(255) NOT NULL,
+    transcript TEXT,
+    wpm_rate INTEGER,
+    grammar_score INTEGER,
+    pronunciation_score INTEGER,
+    ai_feedback_json JSONB,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ai_feedback (
+    id BIGSERIAL PRIMARY KEY,
+    audio_recording_id BIGINT NOT NULL REFERENCES audio_recordings(id) ON DELETE CASCADE,
+    transcript TEXT,
+    azure_pronunciation_score NUMERIC,
+    azure_accuracy_score NUMERIC,
+    azure_fluency_score NUMERIC,
+    azure_completeness_score NUMERIC,
+    gemini_grammar_score NUMERIC,
+    gemini_vocabulary_score NUMERIC,
+    gemini_content_score NUMERIC,
+    gemini_feedback TEXT,
+    final_feedback TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ---------- Vocabulary ----------
+CREATE TABLE IF NOT EXISTS vocabulary_collections (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    season VARCHAR(50) NOT NULL,
+    level VARCHAR(20) NOT NULL DEFAULT 'C1',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS vocabulary_words (
+    id BIGSERIAL PRIMARY KEY,
+    collection_id BIGINT NOT NULL REFERENCES vocabulary_collections(id) ON DELETE CASCADE,
+    word VARCHAR(255) NOT NULL,
+    definition TEXT NOT NULL,
+    example_sentence TEXT,
+    pronunciation TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
 CREATE TABLE IF NOT EXISTS user_known_words (
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -128,15 +185,52 @@ CREATE TABLE IF NOT EXISTS assignment_submissions (
     submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS session_id BIGINT REFERENCES practice_sessions(id) ON DELETE SET NULL;
+ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS audio_recording_id BIGINT REFERENCES audio_recordings(id) ON DELETE SET NULL;
 ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS teacher_score NUMERIC(5,2);
 ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS teacher_comment TEXT;
 ALTER TABLE assignment_submissions ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP;
+
+CREATE TABLE IF NOT EXISTS manual_feedback (
+    id BIGSERIAL PRIMARY KEY,
+    submission_id BIGINT NOT NULL REFERENCES assignment_submissions(id) ON DELETE CASCADE,
+    instructor_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    comment_text TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ---------- Analytics and media ----------
+CREATE TABLE IF NOT EXISTS student_analytics (
+    id BIGSERIAL PRIMARY KEY,
+    student_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    avg_grammar_score NUMERIC,
+    avg_pronunciation_score NUMERIC,
+    avg_wpm INTEGER,
+    total_practice_minutes INTEGER DEFAULT 0,
+    recorded_date DATE DEFAULT CURRENT_DATE
+);
+
+CREATE TABLE IF NOT EXISTS video_advertisements (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    video_url TEXT NOT NULL,
+    thumbnail_url TEXT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    start_date TIMESTAMP,
+    end_date TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
 -- ---------- Indexes ----------
 CREATE INDEX IF NOT EXISTS idx_topics_category ON topics(category);
 CREATE INDEX IF NOT EXISTS idx_sessions_user_date ON practice_sessions(user_id, session_date DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_recording ON practice_sessions(recording_url);
+CREATE INDEX IF NOT EXISTS idx_audio_recordings_session ON audio_recordings(session_id);
+CREATE INDEX IF NOT EXISTS idx_ai_feedback_recording ON ai_feedback(audio_recording_id);
 CREATE INDEX IF NOT EXISTS idx_classes_instructor ON classes(instructor_id);
 CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id);
 CREATE INDEX IF NOT EXISTS idx_assignments_class ON assignments(class_id);
 CREATE INDEX IF NOT EXISTS idx_submissions_assignment ON assignment_submissions(assignment_id);
+CREATE INDEX IF NOT EXISTS idx_manual_feedback_submission ON manual_feedback(submission_id);
+CREATE INDEX IF NOT EXISTS idx_vocab_words_collection ON vocabulary_words(collection_id);
+CREATE INDEX IF NOT EXISTS idx_student_analytics_student_date ON student_analytics(student_id, recorded_date DESC);
