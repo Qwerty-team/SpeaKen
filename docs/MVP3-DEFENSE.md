@@ -16,7 +16,7 @@
 
 ## Product demo checklist
 
-- Open the production frontend: https://speakken.netlify.app/
+- Open the production frontend: https://speakkenn.netlify.app/
 - Use a prepared test account; never show a real password or personal data.
 - Demonstrate the student-facing workflows included in MVP3.
 - Keep a short screen recording or sanitized screenshots as a backup if course rules allow it.

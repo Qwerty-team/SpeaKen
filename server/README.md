@@ -8,5 +8,5 @@
 ```
 * Sharafiyeva Alsu — Database
 * Asylbek Dilnaz — Backend
-* Aliona Joel — Backend
+* Joel Aliona de Sara — Backend (AI integration)
 ```

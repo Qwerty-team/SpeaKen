@@ -27,7 +27,7 @@ The following items were transcribed from the team's MVP2 Individual Tasks docum
 
 | Deliverable | Evidence | Current status |
 |---|---|---|
-| Production frontend | https://speakken.netlify.app/ | Available |
+| Production frontend | https://speakkenn.netlify.app/ | Available |
 | Registration | Production functional verification | PASS |
 | Login and session | Production functional verification; issue #12 closed | PASS |
 | AI feedback display | Production functional verification; issue #13 closed | PASS |

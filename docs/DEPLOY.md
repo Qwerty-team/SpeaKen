@@ -19,7 +19,7 @@ The frontend is deployed using Netlify.
 
 Production URL:
 
-https://speakken.netlify.app/
+https://speakkenn.netlify.app/
 
 ### Frontend Environment Variables
 
@@ -90,7 +90,7 @@ const corsOptions = {
   origin: [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://speakken.netlify.app"
+    "https://speakkenn.netlify.app"
   ],
   credentials: true
 };

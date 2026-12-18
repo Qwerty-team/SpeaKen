@@ -29,7 +29,7 @@ const TALK = Array(120).fill('word').join(' ');
 async function practise(who, scale) {
   const s = await call('POST', '/api/sessions', { ...as(who), body: { topic: 'My hometown', category: 'Travel', status: 'research', speaking_time_limit: 1, evaluation_scale: scale } });
   assert.equal(s.status, 201);
-  const up = await call('POST', '/api/upload', { ...form('voice'), cookie: as(who).cookie });
+  const up = await call('POST', '/api/upload', { ...form(`voice ${who} ${scale}`), cookie: as(who).cookie });
   assert.equal(up.status, 201);
   const r = await call('POST', '/api/functions/analyzePresentation', { ...as(who), body: { audio_url: up.body.file_url, topic: 'My hometown', speaking_duration_seconds: 60, evaluation_scale: scale } });
   assert.equal(r.status, 200);

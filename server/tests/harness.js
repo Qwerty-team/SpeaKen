@@ -19,6 +19,7 @@ function makeRouter() {
   for (const m of ['get', 'post', 'put', 'patch', 'delete'])
     r[m] = (url, ...handlers) => { routes.push({ m: m.toUpperCase(), url, handlers }); return r; };
   r.use = (...a) => { for (const x of a) if (x && x.routes) routes.push(...x.routes); return r; };
+  r.set = () => r;
   r.listen = () => r;
   return r;
 }
