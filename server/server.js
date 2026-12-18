@@ -33,7 +33,7 @@ const googleOAuthClient =
     : null;
 
 const frontendUrl =
-  process.env.FRONTEND_URL || 'https://speakkenn.netlify.app';
+  process.env.FRONTEND_URL || 'https://speaken1.netlify.app';
 
 app.use(cors({
   origin: [
